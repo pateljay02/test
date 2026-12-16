@@ -1,0 +1,2129 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>3D Deck and Pergola Quote Calculator</title>
+
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- Three.js r128 -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+  <!-- Phosphor Icons -->
+  <script src="https://unpkg.com/@phosphor-icons/web"></script>
+  <!-- Google Fonts: Manrope & Geist Mono -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Geist+Mono:wght@400;500;600&family=Manrope:wght@400;500;600;700&display=swap" rel="stylesheet" />
+
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Manrope', 'sans-serif'],
+            mono: ['Geist Mono', 'monospace'],
+          },
+          colors: {
+            brand: {
+              50: '#EFF6FF',
+              100: '#DBEAFE',
+              200: '#BFDBFE',
+              500: '#3B82F6',
+              600: '#2563EB',
+              700: '#1D4ED8',
+            }
+          }
+        }
+      }
+    };
+  </script>
+
+  <style>
+    :root {
+      --accent-color: #2563EB;
+      --ease-weighted: cubic-bezier(0.22, 1, 0.36, 1);
+    }
+
+    * {
+      -webkit-tap-highlight-color: transparent;
+      box-sizing: border-box;
+    }
+
+    html, body {
+      height: 100dvh;
+      width: 100%;
+      margin: 0;
+      padding: 0;
+      overflow: hidden;
+      font-family: 'Manrope', sans-serif;
+      background-color: #181818;
+      color: #181818;
+      font-style: normal;
+    }
+
+    /* Named Typography Styles (Strict Part B Scale) */
+    .heading-5 { font-size: 1.5rem; line-height: 2rem; font-weight: 600; text-wrap: balance; }
+    .heading-6 { font-size: 1.25rem; line-height: 1.75rem; font-weight: 600; text-wrap: balance; }
+    .title-3 { font-size: 1rem; line-height: 1.5rem; font-weight: 500; }
+    .title-4 { font-size: 0.875rem; line-height: 1.25rem; font-weight: 500; }
+    .title-5 { font-size: 0.75rem; line-height: 1rem; font-weight: 500; }
+    .body-4 { font-size: 0.875rem; line-height: 1.25rem; font-weight: 600; text-wrap: pretty; }
+    .body-5 { font-size: 0.875rem; line-height: 1.25rem; font-weight: 500; text-wrap: pretty; }
+    .body-6 { font-size: 0.875rem; line-height: 1.25rem; font-weight: 400; text-wrap: pretty; }
+    .button-md { font-size: 1rem; line-height: 1.5rem; font-weight: 600; }
+    .button-sm { font-size: 0.875rem; line-height: 1.25rem; font-weight: 600; }
+    .button-xsm { font-size: 0.75rem; line-height: 1rem; font-weight: 600; }
+    .caption-3 { font-size: 0.75rem; line-height: 1rem; font-weight: 600; }
+    .caption-4 { font-size: 0.75rem; line-height: 1rem; font-weight: 500; }
+    .caption-5 { font-size: 0.75rem; line-height: 1rem; font-weight: 400; }
+
+    .mono-num {
+      font-family: 'Geist Mono', monospace;
+      font-variant-numeric: tabular-nums;
+    }
+
+    /* Weighted Transitions */
+    .motion-surface {
+      transition-property: transform, opacity, background-color, border-color, color;
+      transition-duration: 300ms;
+      transition-timing-function: var(--ease-weighted);
+    }
+
+    .motion-layout {
+      transition-property: transform, opacity;
+      transition-duration: 500ms;
+      transition-timing-function: var(--ease-weighted);
+    }
+
+    /* Range Slider */
+    input[type="range"] {
+      -webkit-appearance: none;
+      appearance: none;
+      width: 100%;
+      height: 8px;
+      background: #E2E8F0;
+      border-radius: 9999px;
+      outline: none;
+    }
+    input[type="range"]:focus-visible {
+      box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.3);
+    }
+    input[type="range"]::-webkit-slider-thumb {
+      -webkit-appearance: none;
+      appearance: none;
+      width: 24px;
+      height: 24px;
+      border-radius: 9999px;
+      background: var(--accent-color);
+      border: 3px solid #FFFFFF;
+      box-shadow: 0 2px 8px rgba(24, 24, 24, 0.25);
+      cursor: pointer;
+      transition: transform 300ms var(--ease-weighted);
+    }
+    input[type="range"]::-webkit-slider-thumb:active {
+      transform: scale(0.95);
+    }
+    input[type="range"]::-moz-range-thumb {
+      width: 24px;
+      height: 24px;
+      border-radius: 9999px;
+      background: var(--accent-color);
+      border: 3px solid #FFFFFF;
+      box-shadow: 0 2px 8px rgba(24, 24, 24, 0.25);
+      cursor: pointer;
+    }
+
+    /* 3D Canvas Viewport */
+    #viewport-container {
+      touch-action: none;
+      user-select: none;
+      -webkit-user-select: none;
+      cursor: grab;
+    }
+    #viewport-container:active {
+      cursor: grabbing;
+    }
+
+    /* Step Entrance Animation */
+    @keyframes stepEnter {
+      from {
+        opacity: 0;
+        transform: translateY(16px);
+      }
+      to {
+        opacity: 1;
+        transform: translateY(0);
+      }
+    }
+    .step-animate {
+      animation: stepEnter 500ms var(--ease-weighted) forwards;
+    }
+
+    /* Reduced Motion Support */
+    @media (prefers-reduced-motion: reduce) {
+      .step-animate {
+        animation: none;
+      }
+      .motion-surface,
+      .motion-layout {
+        transition-duration: 200ms;
+        transition-property: opacity;
+      }
+    }
+
+    /* Clean Scrollbar */
+    .custom-scroll::-webkit-scrollbar {
+      width: 4px;
+    }
+    .custom-scroll::-webkit-scrollbar-track {
+      background: transparent;
+    }
+    .custom-scroll::-webkit-scrollbar-thumb {
+      background: #CBD5E1;
+      border-radius: 9999px;
+    }
+  </style>
+</head>
+<body class="h-[100dvh] w-full overflow-hidden bg-[#181818]">
+
+  <!-- Mobile First Split Screen (42dvh 3D / 58dvh Form) -> Desktop Side by Side (60% / 40%) -->
+  <main class="h-[100dvh] w-full flex flex-col lg:flex-row overflow-hidden bg-white">
+
+    <!-- 3D VIEWPORT SECTION -->
+    <section id="viewport-section" class="relative w-full h-[42dvh] lg:h-full lg:w-[60%] lg:flex-1 overflow-hidden shrink-0 bg-[#CFE2F3]">
+
+      <!-- Top Floating Bar: Live Project Badge + Day/Night Toggle -->
+      <div class="absolute top-0 left-0 right-0 z-10 flex items-center justify-between p-3 sm:p-4 pointer-events-none gap-2">
+        <div class="flex items-center gap-2 bg-white/90 backdrop-blur-md px-3 py-2 rounded-full border border-slate-200/80 shadow-sm max-w-[66%]">
+          <span class="w-2 h-2 rounded-full bg-brand-600 shrink-0"></span>
+          <span id="viewport-badge" class="caption-3 text-slate-900 truncate">
+            Deck with cedar pergola
+          </span>
+          <span id="viewport-sqft" class="caption-3 mono-num text-brand-700 shrink-0">
+            224 sq ft
+          </span>
+        </div>
+
+        <!-- Day / Night Toggle -->
+        <div class="pointer-events-auto flex items-center bg-[#181818]/85 backdrop-blur-md p-1 rounded-full border border-white/15 shadow-sm shrink-0">
+          <button id="btn-day" type="button" onclick="setLightingMode('day')"
+            class="motion-surface px-3 py-1 rounded-full button-xsm flex items-center gap-1 bg-white text-[#181818] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500 active:scale-[0.98]">
+            <i class="ph ph-sun text-sm"></i>
+            <span class="hidden sm:inline">Day</span>
+          </button>
+          <button id="btn-night" type="button" onclick="setLightingMode('night')"
+            class="motion-surface px-3 py-1 rounded-full button-xsm flex items-center gap-1 text-slate-300 hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500 active:scale-[0.98]">
+            <i class="ph ph-moon-stars text-sm"></i>
+            <span class="hidden sm:inline">Night</span>
+          </button>
+        </div>
+      </div>
+
+      <!-- Three.js Canvas Container -->
+      <div id="viewport-container" class="w-full h-full"></div>
+
+      <!-- Bottom Floating Controls: Camera Presets + Drag Hint -->
+      <div class="absolute bottom-6 lg:bottom-4 left-0 right-0 z-10 flex items-center justify-between px-3 sm:px-4 pointer-events-none">
+        <div class="pointer-events-auto flex items-center gap-1 bg-white/90 backdrop-blur-md p-1 rounded-full border border-slate-200/80 shadow-sm">
+          <button type="button" data-cam="corner" onclick="setCameraPreset('corner')"
+            class="cam-btn motion-surface px-3 py-1 rounded-full button-xsm bg-[#181818] text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500 active:scale-[0.98]">
+            Corner
+          </button>
+          <button type="button" data-cam="front" onclick="setCameraPreset('front')"
+            class="cam-btn motion-surface px-3 py-1 rounded-full button-xsm text-slate-600 hover:text-slate-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500 active:scale-[0.98]">
+            Front
+          </button>
+          <button type="button" data-cam="top" onclick="setCameraPreset('top')"
+            class="cam-btn motion-surface px-3 py-1 rounded-full button-xsm text-slate-600 hover:text-slate-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500 active:scale-[0.98]">
+            Top
+          </button>
+        </div>
+
+        <div id="drag-hint" class="motion-surface flex items-center gap-1 px-3 py-1 rounded-full bg-white/85 backdrop-blur-md border border-slate-200/80 shadow-sm">
+          <i class="ph ph-arrows-clockwise text-sm text-slate-700"></i>
+          <span class="caption-4 text-slate-700">Drag to rotate</span>
+        </div>
+      </div>
+    </section>
+
+    <!-- INTERACTIVE FORM PANEL (Mobile Bottom Sheet / Desktop Right Column) -->
+    <aside class="relative z-20 w-full h-[58dvh] lg:h-full lg:w-[40%] lg:max-w-[520px] bg-white rounded-t-3xl lg:rounded-none -mt-4 lg:mt-0 shadow-[0_-12px_32px_rgba(24,24,24,0.16)] lg:shadow-none flex flex-col overflow-hidden">
+
+      <!-- Sticky Header: Brand + Progress Bar (No single-sided border, uses subtle flat surface) -->
+      <header class="px-4 sm:px-6 pt-3 pb-3 bg-slate-50 shrink-0">
+        <div class="w-10 h-1 rounded-full bg-slate-300 mx-auto mb-3 lg:hidden"></div>
+
+        <div class="flex items-center justify-between mb-2">
+          <span id="brand-name-display" class="title-4 text-slate-900">Summit Outdoor Living</span>
+          <span id="step-counter" class="caption-3 mono-num text-slate-500">
+            Step 1 of 4
+          </span>
+        </div>
+
+        <div class="w-full h-1.5 bg-slate-200 rounded-full overflow-hidden">
+          <div id="progress-bar" class="h-full bg-brand-600 rounded-full origin-left motion-layout" style="transform: scaleX(0.25);"></div>
+        </div>
+      </header>
+
+      <!-- Independently Scrollable Step Content -->
+      <div id="step-content" class="flex-1 overflow-y-auto custom-scroll p-4 sm:p-6">
+        <!-- Dynamically rendered via JS -->
+      </div>
+
+      <!-- Sticky Bottom Navigation Bar (Flat surface contrast, no single-sided border) -->
+      <footer id="nav-footer" class="px-4 sm:px-6 py-3 bg-slate-50 flex items-center gap-3 shrink-0">
+        <button id="btn-back" type="button" onclick="prevStep()"
+          class="hidden motion-surface py-2 px-3 rounded-xl border border-slate-300 bg-white text-slate-800 button-sm hover:bg-slate-100 active:scale-[0.98] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500">
+          Back
+        </button>
+        <button id="btn-next" type="button" onclick="nextStep()"
+          class="flex-1 motion-surface py-2 px-3 rounded-xl bg-brand-600 hover:bg-brand-700 text-white button-md active:scale-[0.98] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500 focus-visible:ring-offset-2 flex items-center justify-center gap-2">
+          <span id="btn-next-text">Continue to step 2</span>
+          <i class="ph ph-arrow-right text-base"></i>
+        </button>
+      </footer>
+    </aside>
+
+  </main>
+
+  <script>
+    /* =========================================================================
+       WHITE LABEL CONFIGURATION (Customize per contractor in 60 seconds)
+       ========================================================================= */
+    const CONFIG = {
+      companyName: 'Summit Outdoor Living',
+      accentColor: '#2563EB',
+      webhookUrl: '',
+      pricing: {
+        groundDeckPerSqFt: 34,
+        raisedDeckPerSqFt: 46,
+        cedarPergolaPerSqFt: 44,
+        cedarPergolaFlat: 4450,
+        louveredPergolaPerSqFt: 48,
+        louveredPergolaFlat: 7150,
+        multiTierPerSqFt: 54,
+        multiTierFlat: 3200,
+        patioPavilionPerSqFt: 58,
+        patioPavilionFlat: 9400,
+        ledLightingCost: 1480,
+        furnitureFirePitCost: 2740,
+        privacyScreenCost: 1690,
+        kitchenIslandCost: 5850
+      }
+    };
+
+    /* =========================================================================
+       1. APPLICATION STATE & CATALOG DATA (6 Structure Options)
+       ========================================================================= */
+    const state = {
+      step: 1,
+      projectType: 'cedar_pergola',
+      width: 16,
+      depth: 14,
+      material: 'cedar',
+      railing: 'aluminum',
+      addons: {
+        ledLighting: false,
+        furniture: true,
+        privacyScreen: false,
+        kitchenIsland: false
+      },
+      lightingMode: 'day',
+      cameraPreset: 'corner',
+      quoteSubmitted: false,
+      snapshotDataUrl: '',
+      backyardPhotoName: '',
+      formError: '',
+      lead: {
+        name: '',
+        email: '',
+        phone: '',
+        zip: ''
+      }
+    };
+
+    const PROJECT_TYPES = [
+      {
+        id: 'ground_deck',
+        name: 'Ground level deck',
+        subtitle: 'Low profile platform with picture frame border',
+        baseRatePerSqFt: CONFIG.pricing.groundDeckPerSqFt,
+        flatAddon: 0,
+        elevation: 0.24,
+        hasStairs: false,
+        hasPergola: false,
+        buildDays: '3 to 5 days',
+        icon: 'ph-rows'
+      },
+      {
+        id: 'raised_deck',
+        name: 'Raised deck with stairs',
+        subtitle: 'Elevated deck with wide steps and railings',
+        baseRatePerSqFt: CONFIG.pricing.raisedDeckPerSqFt,
+        flatAddon: 0,
+        elevation: 0.78,
+        hasStairs: true,
+        hasPergola: false,
+        buildDays: '5 to 7 days',
+        icon: 'ph-stairs'
+      },
+      {
+        id: 'cedar_pergola',
+        name: 'Deck with cedar pergola',
+        subtitle: 'Full deck with open beam timber pergola',
+        baseRatePerSqFt: CONFIG.pricing.cedarPergolaPerSqFt,
+        flatAddon: CONFIG.pricing.cedarPergolaFlat,
+        elevation: 0.44,
+        hasStairs: true,
+        hasPergola: true,
+        pergolaStyle: 'cedar',
+        buildDays: '5 to 8 days',
+        icon: 'ph-columns'
+      },
+      {
+        id: 'louvered_pergola',
+        name: 'Modern louvered pergola',
+        subtitle: 'Matte black aluminum frame with angled louvers',
+        baseRatePerSqFt: CONFIG.pricing.louveredPergolaPerSqFt,
+        flatAddon: CONFIG.pricing.louveredPergolaFlat,
+        elevation: 0.36,
+        hasStairs: false,
+        hasPergola: true,
+        pergolaStyle: 'aluminum',
+        buildDays: '6 to 9 days',
+        icon: 'ph-grid-four'
+      },
+      {
+        id: 'multi_tier',
+        name: 'Multi tier deck',
+        subtitle: 'Split level dining and lower lounge terrace',
+        baseRatePerSqFt: CONFIG.pricing.multiTierPerSqFt,
+        flatAddon: CONFIG.pricing.multiTierFlat,
+        elevation: 0.72,
+        hasStairs: true,
+        hasPergola: false,
+        buildDays: '7 to 10 days',
+        icon: 'ph-stack'
+      },
+      {
+        id: 'patio_pavilion',
+        name: 'Covered patio pavilion',
+        subtitle: 'Full gabled roof with vaulted cedar ceiling',
+        baseRatePerSqFt: CONFIG.pricing.patioPavilionPerSqFt,
+        flatAddon: CONFIG.pricing.patioPavilionFlat,
+        elevation: 0.42,
+        hasStairs: true,
+        hasPergola: false,
+        buildDays: '8 to 12 days',
+        icon: 'ph-house-line'
+      }
+    ];
+
+    const SIZE_PRESETS = [
+      { label: 'Cozy', sub: '12 x 10 ft', width: 12, depth: 10 },
+      { label: 'Standard', sub: '16 x 14 ft', width: 16, depth: 14 },
+      { label: 'Entertainer', sub: '22 x 16 ft', width: 22, depth: 16 }
+    ];
+
+    const MATERIALS = [
+      { id: 'cedar', name: 'Natural Cedar', short: 'Natural Cedar', multiplier: 1.0, hex: '#B46A41', borderHex: '#834A2B' },
+      { id: 'teak', name: 'Warm Teak Composite', short: 'Warm Teak', multiplier: 1.24, hex: '#945F3B', borderHex: '#653E24' },
+      { id: 'driftwood', name: 'Weathered Driftwood', short: 'Driftwood', multiplier: 1.26, hex: '#9E9689', borderHex: '#6F685E' },
+      { id: 'walnut', name: 'Espresso Walnut', short: 'Espresso Walnut', multiplier: 1.32, hex: '#5D3E2E', borderHex: '#3D271C' },
+      { id: 'slate', name: 'Slate Charcoal', short: 'Slate Charcoal', multiplier: 1.34, hex: '#5B6470', borderHex: '#3B424B' }
+    ];
+
+    const RAILINGS = [
+      { id: 'none', name: 'None', ratePerFt: 0 },
+      { id: 'cable', name: 'Horizontal Cable', ratePerFt: 74 },
+      { id: 'aluminum', name: 'Black Aluminum', ratePerFt: 58 },
+      { id: 'glass', name: 'Frameless Glass', ratePerFt: 118 }
+    ];
+
+    const ADDONS = [
+      { id: 'ledLighting', name: 'Built in LED lighting', desc: 'Warm step risers, post caps and overhead glow', cost: CONFIG.pricing.ledLightingCost },
+      { id: 'furniture', name: 'Outdoor lounge and fire pit', desc: 'Sectional sofa, outdoor rug and linear fire pit', cost: CONFIG.pricing.furnitureFirePitCost },
+      { id: 'privacyScreen', name: 'Cedar privacy screen', desc: 'Architectural horizontal slat screen wall', cost: CONFIG.pricing.privacyScreenCost },
+      { id: 'kitchenIsland', name: 'Outdoor kitchen island', desc: 'Stone clad grill island with granite counter', cost: CONFIG.pricing.kitchenIslandCost }
+    ];
+
+    /* =========================================================================
+       2. COST CALCULATOR (No financing line)
+       ========================================================================= */
+    function getArea() {
+      return state.width * state.depth;
+    }
+
+    function calculateEstimate() {
+      const area = getArea();
+      const proj = PROJECT_TYPES.find(p => p.id === state.projectType);
+      const mat = MATERIALS.find(m => m.id === state.material);
+      const rail = RAILINGS.find(r => r.id === state.railing);
+
+      const baseStructure = Math.round(area * proj.baseRatePerSqFt + proj.flatAddon);
+      const materialUpgrade = Math.round(area * proj.baseRatePerSqFt * (mat.multiplier - 1));
+
+      const linearFt = Math.max(0, (state.width + state.depth * 2) - (proj.hasStairs ? 6 : 0));
+      const railingCost = Math.round(linearFt * rail.ratePerFt);
+
+      let addonsCost = 0;
+      if (state.addons.ledLighting) addonsCost += CONFIG.pricing.ledLightingCost;
+      if (state.addons.furniture) addonsCost += CONFIG.pricing.furnitureFirePitCost;
+      if (state.addons.privacyScreen) addonsCost += CONFIG.pricing.privacyScreenCost;
+      if (state.addons.kitchenIsland) addonsCost += CONFIG.pricing.kitchenIslandCost;
+
+      const total = baseStructure + materialUpgrade + railingCost + addonsCost;
+      const low = Math.round((total * 0.94) / 20) * 20;
+      const high = Math.round((total * 1.07) / 20) * 20;
+
+      return { baseStructure, materialUpgrade, railingCost, addonsCost, total, low, high, proj, mat, rail };
+    }
+
+    function formatUSD(val) {
+      return '$' + val.toLocaleString('en-US');
+    }
+
+    /* =========================================================================
+       3. PROCEDURAL PBR TEXTURES (DIFFUSE + BUMP MAPS)
+       ========================================================================= */
+    const textureCache = {};
+
+    function createDeckTextures(hexColor) {
+      const key = 'deck_' + hexColor;
+      if (textureCache[key]) return textureCache[key];
+
+      const size = 512;
+      const diffCanvas = document.createElement('canvas');
+      diffCanvas.width = size;
+      diffCanvas.height = size;
+      const dCtx = diffCanvas.getContext('2d');
+
+      const bumpCanvas = document.createElement('canvas');
+      bumpCanvas.width = size;
+      bumpCanvas.height = size;
+      const bCtx = bumpCanvas.getContext('2d');
+
+      dCtx.fillStyle = hexColor;
+      dCtx.fillRect(0, 0, size, size);
+      bCtx.fillStyle = '#B0B0B0';
+      bCtx.fillRect(0, 0, size, size);
+
+      const planks = 8;
+      const plankH = size / planks;
+
+      for (let i = 0; i < planks; i++) {
+        const y = i * plankH;
+        const variation = ((i * 17) % 15) - 7;
+        dCtx.fillStyle = variation > 0
+          ? `rgba(255,255,255,${variation / 255})`
+          : `rgba(0,0,0,${Math.abs(variation) / 255})`;
+        dCtx.fillRect(0, y, size, plankH);
+
+        // Organic wood grain fibers
+        for (let g = 0; g < 26; g++) {
+          const gy = y + (g / 26) * plankH;
+          dCtx.fillStyle = g % 3 === 0 ? 'rgba(0,0,0,0.055)' : 'rgba(255,255,255,0.03)';
+          dCtx.fillRect(0, gy, size, 1.5);
+          bCtx.fillStyle = g % 2 === 0 ? '#969696' : '#C6C6C6';
+          bCtx.fillRect(0, gy, size, 1.5);
+        }
+
+        // Crisp dark plank gap
+        dCtx.fillStyle = 'rgba(15,12,10,0.45)';
+        dCtx.fillRect(0, y, size, 3);
+        bCtx.fillStyle = '#141414';
+        bCtx.fillRect(0, y, size, 3);
+      }
+
+      const map = new THREE.CanvasTexture(diffCanvas);
+      map.wrapS = THREE.RepeatWrapping;
+      map.wrapT = THREE.RepeatWrapping;
+      map.repeat.set(2.5, 2.5);
+      map.encoding = THREE.sRGBEncoding;
+
+      const bumpMap = new THREE.CanvasTexture(bumpCanvas);
+      bumpMap.wrapS = THREE.RepeatWrapping;
+      bumpMap.wrapT = THREE.RepeatWrapping;
+      bumpMap.repeat.set(2.5, 2.5);
+
+      textureCache[key] = { map, bumpMap };
+      return textureCache[key];
+    }
+
+    function createSidingTextures() {
+      if (textureCache.siding) return textureCache.siding;
+      const size = 512;
+      const diff = document.createElement('canvas');
+      diff.width = size; diff.height = size;
+      const dCtx = diff.getContext('2d');
+
+      const bump = document.createElement('canvas');
+      bump.width = size; bump.height = size;
+      const bCtx = bump.getContext('2d');
+
+      const rows = 14;
+      const rowH = size / rows;
+      for (let i = 0; i < rows; i++) {
+        const y = i * rowH;
+        const grad = dCtx.createLinearGradient(0, y, 0, y + rowH);
+        grad.addColorStop(0, '#F8FAFC');
+        grad.addColorStop(0.86, '#EAEFF5');
+        grad.addColorStop(1, '#BCC6D2');
+        dCtx.fillStyle = grad;
+        dCtx.fillRect(0, y, size, rowH);
+
+        const bGrad = bCtx.createLinearGradient(0, y, 0, y + rowH);
+        bGrad.addColorStop(0, '#D8D8D8');
+        bGrad.addColorStop(0.88, '#9A9A9A');
+        bGrad.addColorStop(1, '#202020');
+        bCtx.fillStyle = bGrad;
+        bCtx.fillRect(0, y, size, rowH);
+      }
+
+      const map = new THREE.CanvasTexture(diff);
+      map.wrapS = THREE.RepeatWrapping; map.wrapT = THREE.RepeatWrapping;
+      map.repeat.set(4, 2); map.encoding = THREE.sRGBEncoding;
+
+      const bumpMap = new THREE.CanvasTexture(bump);
+      bumpMap.wrapS = THREE.RepeatWrapping; bumpMap.wrapT = THREE.RepeatWrapping;
+      bumpMap.repeat.set(4, 2);
+
+      textureCache.siding = { map, bumpMap };
+      return textureCache.siding;
+    }
+
+    function createStoneTextures() {
+      if (textureCache.stone) return textureCache.stone;
+      const size = 256;
+      const diff = document.createElement('canvas');
+      diff.width = size; diff.height = size;
+      const dCtx = diff.getContext('2d');
+
+      const bump = document.createElement('canvas');
+      bump.width = size; bump.height = size;
+      const bCtx = bump.getContext('2d');
+
+      dCtx.fillStyle = '#525C68';
+      dCtx.fillRect(0, 0, size, size);
+      bCtx.fillStyle = '#242424';
+      bCtx.fillRect(0, 0, size, size);
+
+      const tones = ['#8D96A1', '#7A838E', '#A1A8B1', '#6D7682', '#959DA8', '#837E75'];
+      const rows = 8;
+      const rowH = size / rows;
+      for (let r = 0; r < rows; r++) {
+        let x = (r % 2 === 0) ? 0 : -22;
+        while (x < size) {
+          const w = 34 + ((r * 23 + Math.abs(x) * 11) % 36);
+          dCtx.fillStyle = tones[(r + Math.abs(x)) % tones.length];
+          dCtx.fillRect(x + 2, r * rowH + 2, w - 3, rowH - 3);
+          bCtx.fillStyle = ((r + x) % 2 === 0) ? '#CFCFCF' : '#A6A6A6';
+          bCtx.fillRect(x + 2, r * rowH + 2, w - 3, rowH - 3);
+          x += w;
+        }
+      }
+
+      const map = new THREE.CanvasTexture(diff);
+      map.wrapS = THREE.RepeatWrapping; map.wrapT = THREE.RepeatWrapping;
+      map.repeat.set(6, 1); map.encoding = THREE.sRGBEncoding;
+
+      const bumpMap = new THREE.CanvasTexture(bump);
+      bumpMap.wrapS = THREE.RepeatWrapping; bumpMap.wrapT = THREE.RepeatWrapping;
+      bumpMap.repeat.set(6, 1);
+
+      textureCache.stone = { map, bumpMap };
+      return textureCache.stone;
+    }
+
+    function createGrassTexture() {
+      if (textureCache.grass) return textureCache.grass;
+      const size = 512;
+      const canvas = document.createElement('canvas');
+      canvas.width = size; canvas.height = size;
+      const ctx = canvas.getContext('2d');
+
+      ctx.fillStyle = '#5F8D4E';
+      ctx.fillRect(0, 0, size, size);
+
+      // Subtle lawn mowing stripes
+      for (let i = 0; i < 8; i++) {
+        ctx.fillStyle = i % 2 === 0 ? 'rgba(255,255,255,0.032)' : 'rgba(0,0,0,0.035)';
+        ctx.fillRect(i * 64, 0, 64, size);
+      }
+
+      // Multi-tone grass blade speckles
+      for (let n = 0; n < 6000; n++) {
+        const x = (n * 113 + Math.floor(n / 15) * 7) % size;
+        const y = (n * 67 + Math.floor(n / 12) * 19) % size;
+        const r = n % 3;
+        ctx.fillStyle = r === 0 ? 'rgba(180,220,130,0.09)' : r === 1 ? 'rgba(30,65,20,0.11)' : 'rgba(120,155,80,0.08)';
+        ctx.fillRect(x, y, 2, 3);
+      }
+
+      const map = new THREE.CanvasTexture(canvas);
+      map.wrapS = THREE.RepeatWrapping; map.wrapT = THREE.RepeatWrapping;
+      map.repeat.set(6, 6); map.encoding = THREE.sRGBEncoding;
+      textureCache.grass = map;
+      return map;
+    }
+
+    function createSkyDomeTexture(isNight) {
+      const key = isNight ? 'sky_night' : 'sky_day';
+      if (textureCache[key]) return textureCache[key];
+
+      const canvas = document.createElement('canvas');
+      canvas.width = 512;
+      canvas.height = 512;
+      const ctx = canvas.getContext('2d');
+
+      const grad = ctx.createLinearGradient(0, 0, 0, 512);
+      if (isNight) {
+        grad.addColorStop(0.0, '#050B16');
+        grad.addColorStop(0.45, '#0D1C30');
+        grad.addColorStop(0.68, '#1B314D');
+        grad.addColorStop(1.0, '#0A1320');
+      } else {
+        grad.addColorStop(0.0, '#4E89C8');
+        grad.addColorStop(0.38, '#8CBCE6');
+        grad.addColorStop(0.54, '#DCEBF7');
+        grad.addColorStop(0.65, '#F5EFE6');
+        grad.addColorStop(1.0, '#CBD5E1');
+      }
+      ctx.fillStyle = grad;
+      ctx.fillRect(0, 0, 512, 512);
+
+      // Subtle stars in night sky
+      if (isNight) {
+        for (let s = 0; s < 160; s++) {
+          const sx = (s * 173 + 29) % 512;
+          const sy = (s * 89 + 17) % 240;
+          const alpha = 0.25 + ((s * 37) % 75) / 100;
+          ctx.fillStyle = `rgba(255,255,255,${alpha})`;
+          ctx.fillRect(sx, sy, (s % 4 === 0) ? 2 : 1, (s % 4 === 0) ? 2 : 1);
+        }
+      }
+
+      const tex = new THREE.CanvasTexture(canvas);
+      tex.encoding = THREE.sRGBEncoding;
+      textureCache[key] = tex;
+      return tex;
+    }
+
+    /* =========================================================================
+       4. THREE.JS PHOTOREALISTIC BACKYARD ENGINE
+       ========================================================================= */
+    let scene, camera, renderer, rootGroup, skyDome;
+    let hemiLight, sunLight, fillLight;
+    let pmremGenerator, dayEnvMap, nightEnvMap;
+    let fireFlameMesh = null;
+    let ceilingFanGroup = null;
+
+    let isDragging = false;
+    let prevPointer = { x: 0, y: 0 };
+    let hasInteracted = false;
+
+    const CAMERA_PRESETS = {
+      corner: { theta: Math.PI * 0.22, phi: Math.PI * 0.34, radius: 15.6 },
+      front:  { theta: 0.0,            phi: Math.PI * 0.39, radius: 14.8 },
+      top:    { theta: 0.0,            phi: 0.24,           radius: 17.5 }
+    };
+
+    let targetSpherical = { ...CAMERA_PRESETS.corner };
+    let currentSpherical = { ...CAMERA_PRESETS.corner };
+
+    const DAY_FOG = new THREE.Color(0xD8E7F3);
+    const NIGHT_FOG = new THREE.Color(0x0E1B2C);
+    let currentFogColor = DAY_FOG.clone();
+
+    function initThreeJS() {
+      const container = document.getElementById('viewport-container');
+      const width = container.clientWidth || 400;
+      const height = container.clientHeight || 320;
+
+      scene = new THREE.Scene();
+      scene.fog = new THREE.FogExp2(DAY_FOG.getHex(), 0.017);
+
+      camera = new THREE.PerspectiveCamera(34, width / height, 0.1, 140);
+      updateCameraPosition();
+
+      renderer = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true });
+      renderer.setSize(width, height);
+      renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+      renderer.shadowMap.enabled = true;
+      renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+      renderer.toneMapping = THREE.ACESFilmicToneMapping;
+      renderer.toneMappingExposure = 1.06;
+      if ('outputColorSpace' in renderer && THREE.SRGBColorSpace) {
+        renderer.outputColorSpace = THREE.SRGBColorSpace;
+      } else {
+        renderer.outputEncoding = THREE.sRGBEncoding;
+      }
+      container.appendChild(renderer.domElement);
+
+      // Atmospheric Sky Dome
+      const skyGeo = new THREE.SphereGeometry(68, 32, 24);
+      const skyMat = new THREE.MeshBasicMaterial({
+        map: createSkyDomeTexture(false),
+        side: THREE.BackSide,
+        fog: false
+      });
+      skyDome = new THREE.Mesh(skyGeo, skyMat);
+      scene.add(skyDome);
+
+      // Generate PMREM Environment Maps for realistic glass & aluminum reflections
+      pmremGenerator = new THREE.PMREMGenerator(renderer);
+      pmremGenerator.compileEquirectangularShader();
+
+      const envScene = new THREE.Scene();
+      const envSphere = new THREE.Mesh(
+        new THREE.SphereGeometry(10, 16, 12),
+        new THREE.MeshBasicMaterial({ map: createSkyDomeTexture(false), side: THREE.BackSide })
+      );
+      envScene.add(envSphere);
+      dayEnvMap = pmremGenerator.fromScene(envScene).texture;
+
+      envSphere.material.map = createSkyDomeTexture(true);
+      nightEnvMap = pmremGenerator.fromScene(envScene).texture;
+      scene.environment = dayEnvMap;
+
+      // Studio-grade Architectural Lighting
+      hemiLight = new THREE.HemisphereLight(0xFFFFFF, 0x6F8C65, 0.72);
+      hemiLight.position.set(0, 24, 0);
+      scene.add(hemiLight);
+
+      sunLight = new THREE.DirectionalLight(0xFFF9EE, 1.15);
+      sunLight.position.set(12, 18, 13);
+      sunLight.castShadow = true;
+      sunLight.shadow.mapSize.width = 2048;
+      sunLight.shadow.mapSize.height = 2048;
+      sunLight.shadow.camera.near = 2;
+      sunLight.shadow.camera.far = 52;
+      const d = 13;
+      sunLight.shadow.camera.left = -d;
+      sunLight.shadow.camera.right = d;
+      sunLight.shadow.camera.top = d;
+      sunLight.shadow.camera.bottom = -d;
+      sunLight.shadow.bias = -0.00035;
+      scene.add(sunLight);
+
+      fillLight = new THREE.DirectionalLight(0xBAE6FD, 0.25);
+      fillLight.position.set(-11, 8, -9);
+      scene.add(fillLight);
+
+      rootGroup = new THREE.Group();
+      scene.add(rootGroup);
+
+      buildSceneModel();
+      bindViewportControls(container);
+
+      window.addEventListener('resize', onWindowResize);
+      if (typeof ResizeObserver !== 'undefined') {
+        new ResizeObserver(() => onWindowResize()).observe(container);
+      }
+
+      animate();
+    }
+
+    function updateCameraPosition() {
+      const { radius, phi, theta } = currentSpherical;
+      camera.position.x = radius * Math.sin(phi) * Math.sin(theta);
+      camera.position.y = radius * Math.cos(phi) + 0.95;
+      camera.position.z = radius * Math.sin(phi) * Math.cos(theta);
+      camera.lookAt(0, 0.95, 0.35);
+    }
+
+    function bindViewportControls(container) {
+      const onStart = (x, y) => {
+        isDragging = true;
+        prevPointer = { x, y };
+        if (!hasInteracted) {
+          hasInteracted = true;
+          const hint = document.getElementById('drag-hint');
+          if (hint) hint.style.opacity = '0.35';
+        }
+      };
+
+      const onMove = (x, y) => {
+        if (!isDragging) return;
+        const dx = x - prevPointer.x;
+        const dy = y - prevPointer.y;
+        prevPointer = { x, y };
+        targetSpherical.theta -= dx * 0.008;
+        targetSpherical.phi = Math.max(0.22, Math.min(1.36, targetSpherical.phi - dy * 0.0065));
+      };
+
+      const onEnd = () => { isDragging = false; };
+
+      container.addEventListener('mousedown', (e) => onStart(e.clientX, e.clientY));
+      window.addEventListener('mousemove', (e) => onMove(e.clientX, e.clientY));
+      window.addEventListener('mouseup', onEnd);
+
+      container.addEventListener('wheel', (e) => {
+        e.preventDefault();
+        targetSpherical.radius = Math.max(9.2, Math.min(23.0, targetSpherical.radius + e.deltaY * 0.006));
+      }, { passive: false });
+
+      let initialPinchDist = null;
+      container.addEventListener('touchstart', (e) => {
+        if (e.touches.length === 1) {
+          onStart(e.touches[0].clientX, e.touches[0].clientY);
+        } else if (e.touches.length === 2) {
+          isDragging = false;
+          initialPinchDist = Math.hypot(
+            e.touches[0].clientX - e.touches[1].clientX,
+            e.touches[0].clientY - e.touches[1].clientY
+          );
+        }
+      }, { passive: true });
+
+      container.addEventListener('touchmove', (e) => {
+        if (e.touches.length === 1 && isDragging) {
+          onMove(e.touches[0].clientX, e.touches[0].clientY);
+        } else if (e.touches.length === 2 && initialPinchDist !== null) {
+          const dist = Math.hypot(
+            e.touches[0].clientX - e.touches[1].clientX,
+            e.touches[0].clientY - e.touches[1].clientY
+          );
+          targetSpherical.radius = Math.max(9.2, Math.min(23.0, targetSpherical.radius + (initialPinchDist - dist) * 0.025));
+          initialPinchDist = dist;
+        }
+      }, { passive: true });
+
+      container.addEventListener('touchend', () => {
+        isDragging = false;
+        initialPinchDist = null;
+      });
+    }
+
+    function onWindowResize() {
+      const container = document.getElementById('viewport-container');
+      if (!container || !renderer || !camera) return;
+      const width = container.clientWidth;
+      const height = container.clientHeight;
+      if (width === 0 || height === 0) return;
+      camera.aspect = width / height;
+      camera.updateProjectionMatrix();
+      renderer.setSize(width, height);
+    }
+
+    let clockTime = 0;
+    function animate() {
+      requestAnimationFrame(animate);
+      clockTime += 0.035;
+
+      currentSpherical.theta += (targetSpherical.theta - currentSpherical.theta) * 0.1;
+      currentSpherical.phi += (targetSpherical.phi - currentSpherical.phi) * 0.1;
+      currentSpherical.radius += (targetSpherical.radius - currentSpherical.radius) * 0.1;
+      updateCameraPosition();
+
+      const isNight = state.lightingMode === 'night';
+      currentFogColor.lerp(isNight ? NIGHT_FOG : DAY_FOG, 0.08);
+      if (scene.fog) scene.fog.color.copy(currentFogColor);
+
+      const targetHemi = isNight ? 0.22 : 0.72;
+      const targetSun = isNight ? 0.24 : 1.15;
+      hemiLight.intensity += (targetHemi - hemiLight.intensity) * 0.08;
+      sunLight.intensity += (targetSun - sunLight.intensity) * 0.08;
+      sunLight.color.lerp(new THREE.Color(isNight ? 0x93C5FD : 0xFFF9EE), 0.08);
+
+      if (fireFlameMesh) {
+        const flicker = 0.88 + Math.sin(clockTime * 3.4) * 0.14 + Math.cos(clockTime * 6.1) * 0.08;
+        fireFlameMesh.scale.set(1, flicker, 1);
+      }
+
+      if (ceilingFanGroup) {
+        ceilingFanGroup.rotation.y += 0.022;
+      }
+
+      renderer.render(scene, camera);
+    }
+
+    /* =========================================================================
+       5. PHOTOREALISTIC 3D SCENE BUILDER (ALL 6 STRUCTURES + SURROUNDINGS)
+       ========================================================================= */
+    function clearGroup(group) {
+      while (group.children.length > 0) {
+        const obj = group.children[0];
+        if (obj.geometry) obj.geometry.dispose();
+        if (obj.material) {
+          if (Array.isArray(obj.material)) obj.material.forEach(m => m.dispose());
+          else obj.material.dispose();
+        }
+        group.remove(obj);
+      }
+      fireFlameMesh = null;
+      ceilingFanGroup = null;
+    }
+
+    function createBox(w, h, d, mat, x, y, z, cast = true, receive = true) {
+      const mesh = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), mat);
+      mesh.position.set(x, y, z);
+      mesh.castShadow = cast;
+      mesh.receiveShadow = receive;
+      return mesh;
+    }
+
+    function buildSceneModel() {
+      if (!rootGroup) return;
+      clearGroup(rootGroup);
+
+      const proj = PROJECT_TYPES.find(p => p.id === state.projectType);
+      const matObj = MATERIALS.find(m => m.id === state.material);
+      const isNight = state.lightingMode === 'night';
+
+      const scale = 0.23;
+      const W = state.width * scale;
+      const D = state.depth * scale;
+      const elev = proj.elevation;
+      const deckThick = 0.14;
+      const houseFaceZ = -2.2;
+      const deckCenterZ = houseFaceZ + D / 2;
+      const deckFrontZ = houseFaceZ + D;
+
+      // Materials
+      const grassMat = new THREE.MeshStandardMaterial({ map: createGrassTexture(), roughness: 0.94, metalness: 0.0 });
+      const mulchMat = new THREE.MeshStandardMaterial({ color: 0x3D2A1D, roughness: 0.96 });
+      const stoneCurbMat = new THREE.MeshStandardMaterial({ color: 0x94A3B8, roughness: 0.85 });
+      const paverMat = new THREE.MeshStandardMaterial({ color: 0xCBD5E1, roughness: 0.82 });
+      const concreteMat = new THREE.MeshStandardMaterial({ color: 0x9CA3AF, roughness: 0.9 });
+
+      const sidingTex = createSidingTextures();
+      const sidingMat = new THREE.MeshStandardMaterial({ map: sidingTex.map, bumpMap: sidingTex.bumpMap, bumpScale: 0.025, roughness: 0.8 });
+
+      const stoneTex = createStoneTextures();
+      const stoneMat = new THREE.MeshStandardMaterial({ map: stoneTex.map, bumpMap: stoneTex.bumpMap, bumpScale: 0.04, roughness: 0.88 });
+
+      const trimDarkMat = new THREE.MeshStandardMaterial({ color: 0x1E293B, roughness: 0.35, metalness: 0.55 });
+      const trimWhiteMat = new THREE.MeshStandardMaterial({ color: 0xF8FAFC, roughness: 0.7 });
+      const roofMetalMat = new THREE.MeshStandardMaterial({ color: 0x27303C, roughness: 0.35, metalness: 0.65 });
+      const fenceWoodMat = new THREE.MeshStandardMaterial({ color: 0x9C7552, roughness: 0.86 });
+      const fencePostMat = new THREE.MeshStandardMaterial({ color: 0x7A593B, roughness: 0.88 });
+
+      const deckTex = createDeckTextures(matObj.hex);
+      const deckMat = new THREE.MeshStandardMaterial({ map: deckTex.map, bumpMap: deckTex.bumpMap, bumpScale: 0.02, roughness: 0.62, metalness: 0.04 });
+      const borderTex = createDeckTextures(matObj.borderHex);
+      const borderMat = new THREE.MeshStandardMaterial({ map: borderTex.map, bumpMap: borderTex.bumpMap, bumpScale: 0.02, roughness: 0.65 });
+
+      const cedarTex = createDeckTextures('#A85D36');
+      const cedarMat = new THREE.MeshStandardMaterial({ map: cedarTex.map, bumpMap: cedarTex.bumpMap, bumpScale: 0.02, roughness: 0.68 });
+      const aluminumMat = new THREE.MeshStandardMaterial({ color: 0x1A1F26, roughness: 0.28, metalness: 0.78 });
+      const stainlessMat = new THREE.MeshStandardMaterial({ color: 0xD1D5DB, roughness: 0.22, metalness: 0.88 });
+
+      const glassMat = new THREE.MeshPhysicalMaterial({
+        color: isNight ? 0xFEF3C7 : 0xDCEEFF,
+        roughness: 0.08,
+        metalness: 0.1,
+        transmission: 0.55,
+        transparent: true,
+        opacity: isNight ? 0.45 : 0.52,
+        reflectivity: 0.9
+      });
+
+      const warmLedMat = new THREE.MeshBasicMaterial({ color: (isNight || state.addons.ledLighting) ? 0xFEF08A : 0xCBD5E1 });
+
+      /* -------------------------------------------------------------------
+         A. EXPANDED BACKYARD LAWN (BLENDS INTO HORIZON FOG)
+         ------------------------------------------------------------------- */
+      const groundGeo = new THREE.PlaneGeometry(90, 90);
+      const groundMesh = new THREE.Mesh(groundGeo, grassMat);
+      groundMesh.rotation.x = -Math.PI / 2;
+      groundMesh.position.y = 0;
+      groundMesh.receiveShadow = true;
+      rootGroup.add(groundMesh);
+
+      /* -------------------------------------------------------------------
+         B. MODERN CRAFTSMAN HOUSE FACADE WITH REAL RECESSED INTERIOR ROOM
+         ------------------------------------------------------------------- */
+      const houseW = 12.4;
+      const houseH = 3.85;
+      const houseD = 2.4;
+      const houseCenterZ = houseFaceZ - houseD / 2;
+
+      // Left and right solid wall sections leaving a real recessed opening for the sliding glass doors
+      const doorCenterX = -0.6;
+      const doorW = 3.2;
+      const doorH = 2.15;
+      const doorBottomY = Math.max(0.24, elev);
+
+      // Main house volume (slightly recessed behind front facade so doors open into a real room)
+      const backWallZ = houseFaceZ - 1.55;
+      rootGroup.add(createBox(houseW, houseH, 0.25, sidingMat, 0, houseH / 2, houseFaceZ - houseD));
+      // Left exterior facade wall
+      const leftWallW = (doorCenterX - doorW / 2) - (-houseW / 2);
+      rootGroup.add(createBox(leftWallW, houseH, houseD, sidingMat, -houseW / 2 + leftWallW / 2, houseH / 2, houseCenterZ));
+      // Right exterior facade wall
+      const rightWallStart = doorCenterX + doorW / 2;
+      const rightWallW = houseW / 2 - rightWallStart;
+      rootGroup.add(createBox(rightWallW, houseH, houseD, sidingMat, rightWallStart + rightWallW / 2, houseH / 2, houseCenterZ));
+      // Header wall above sliding doors
+      const headerH = houseH - (doorBottomY + doorH);
+      rootGroup.add(createBox(doorW, headerH, houseD, sidingMat, doorCenterX, doorBottomY + doorH + headerH / 2, houseCenterZ));
+      // Sill wall below sliding doors
+      rootGroup.add(createBox(doorW, doorBottomY, houseD, stoneMat, doorCenterX, doorBottomY / 2, houseCenterZ));
+
+      // Stacked Stone Veneer Wainscot along lower house base
+      rootGroup.add(createBox(leftWallW + 0.04, 0.92, 0.08, stoneMat, -houseW / 2 + leftWallW / 2, 0.46, houseFaceZ + 0.02));
+      rootGroup.add(createBox(rightWallW + 0.04, 0.92, 0.08, stoneMat, rightWallStart + rightWallW / 2, 0.46, houseFaceZ + 0.02));
+      // Stone cap ledge
+      rootGroup.add(createBox(leftWallW + 0.08, 0.06, 0.12, paverMat, -houseW / 2 + leftWallW / 2, 0.94, houseFaceZ + 0.03));
+      rootGroup.add(createBox(rightWallW + 0.08, 0.06, 0.12, paverMat, rightWallStart + rightWallW / 2, 0.94, houseFaceZ + 0.03));
+
+      // Architectural White Corner Trims
+      rootGroup.add(createBox(0.16, houseH, 0.16, trimWhiteMat, -houseW / 2 + 0.04, houseH / 2, houseFaceZ + 0.02));
+      rootGroup.add(createBox(0.16, houseH, 0.16, trimWhiteMat, houseW / 2 - 0.04, houseH / 2, houseFaceZ + 0.02));
+
+      // Recessed Warm Interior Living Room visible through glass doors
+      const intFloorMat = new THREE.MeshStandardMaterial({ color: 0xC69C6D, roughness: 0.7 });
+      const intWallMat = new THREE.MeshStandardMaterial({ color: isNight ? 0xFDE68A : 0xF1ECE3, roughness: 0.9 });
+      rootGroup.add(createBox(doorW + 0.2, 0.08, 1.6, intFloorMat, doorCenterX, doorBottomY + 0.02, houseFaceZ - 0.8, false, true));
+      rootGroup.add(createBox(doorW + 0.2, doorH + 0.2, 0.08, intWallMat, doorCenterX, doorBottomY + doorH / 2, backWallZ, false, true));
+      // Interior sofa silhouette inside room
+      rootGroup.add(createBox(1.8, 0.48, 0.55, new THREE.MeshStandardMaterial({ color: 0x64748B, roughness: 0.9 }), doorCenterX, doorBottomY + 0.28, backWallZ + 0.42, false, false));
+
+      if (isNight) {
+        const roomGlow = new THREE.PointLight(0xFDE68A, 1.0, 5.0);
+        roomGlow.position.set(doorCenterX, doorBottomY + 1.5, houseFaceZ - 0.75);
+        rootGroup.add(roomGlow);
+      }
+
+      // 3-Panel Black-Framed Sliding Glass Patio Doors
+      const doorY = doorBottomY + doorH / 2;
+      rootGroup.add(createBox(doorW + 0.14, 0.08, 0.14, trimDarkMat, doorCenterX, doorBottomY + doorH + 0.02, houseFaceZ));
+      rootGroup.add(createBox(0.08, doorH, 0.14, trimDarkMat, doorCenterX - doorW / 2, doorY, houseFaceZ));
+      rootGroup.add(createBox(0.08, doorH, 0.14, trimDarkMat, doorCenterX + doorW / 2, doorY, houseFaceZ));
+      rootGroup.add(createBox(0.05, doorH, 0.1, trimDarkMat, doorCenterX - doorW / 6, doorY, houseFaceZ + 0.02));
+      rootGroup.add(createBox(0.05, doorH, 0.1, trimDarkMat, doorCenterX + doorW / 6, doorY, houseFaceZ + 0.02));
+      rootGroup.add(createBox(doorW - 0.04, doorH - 0.04, 0.03, glassMat, doorCenterX, doorY, houseFaceZ + 0.01, false, false));
+
+      // Flanking Picture Window on Right Side
+      const winX = 3.2;
+      const winY = 2.18;
+      rootGroup.add(createBox(1.7, 1.25, 0.12, trimDarkMat, winX, winY, houseFaceZ));
+      rootGroup.add(createBox(1.56, 1.12, 0.04, intWallMat, winX, winY, houseFaceZ - 0.04, false, false));
+      rootGroup.add(createBox(1.56, 1.12, 0.03, glassMat, winX, winY, houseFaceZ + 0.04, false, false));
+      rootGroup.add(createBox(0.04, 1.12, 0.08, trimDarkMat, winX, winY, houseFaceZ + 0.05));
+      rootGroup.add(createBox(1.84, 0.08, 0.18, paverMat, winX, winY - 0.64, houseFaceZ + 0.05));
+
+      // Roof Overhang, Soffit, Fascia, Standing-Seam Roof Edge & Downspout
+      rootGroup.add(createBox(houseW + 0.9, 0.12, houseD + 1.0, trimWhiteMat, 0, houseH + 0.06, houseCenterZ + 0.3));
+      rootGroup.add(createBox(houseW + 1.0, 0.16, houseD + 1.1, trimDarkMat, 0, houseH + 0.18, houseCenterZ + 0.3));
+      const pitchedHouseRoof = createBox(houseW + 1.1, 0.16, houseD + 1.3, roofMetalMat, 0, houseH + 0.62, houseCenterZ + 0.15);
+      pitchedHouseRoof.rotation.x = 0.24;
+      rootGroup.add(pitchedHouseRoof);
+      rootGroup.add(createBox(0.08, houseH, 0.08, trimDarkMat, houseW / 2 - 0.16, houseH / 2, houseFaceZ + 0.08));
+
+      // Architectural Up/Down Wall Sconces
+      [doorCenterX - doorW / 2 - 0.42, doorCenterX + doorW / 2 + 0.42].forEach(sx => {
+        const sy = doorBottomY + 1.72;
+        rootGroup.add(createBox(0.11, 0.3, 0.12, trimDarkMat, sx, sy, houseFaceZ + 0.07));
+        if (isNight || state.addons.ledLighting) {
+          rootGroup.add(createBox(0.09, 0.03, 0.09, warmLedMat, sx, sy - 0.16, houseFaceZ + 0.07, false, false));
+          rootGroup.add(createBox(0.09, 0.03, 0.09, warmLedMat, sx, sy + 0.16, houseFaceZ + 0.07, false, false));
+          const sconceLight = new THREE.PointLight(0xFDE68A, isNight ? 0.65 : 0.25, 4.0);
+          sconceLight.position.set(sx, sy - 0.2, houseFaceZ + 0.3);
+          rootGroup.add(sconceLight);
+        }
+      });
+
+      /* -------------------------------------------------------------------
+         C. HORIZONTAL CEDAR PRIVACY FENCE & ORGANIC LANDSCAPING
+         ------------------------------------------------------------------- */
+      const fenceH = 1.72;
+      const fenceLeftX = -7.2;
+      const fenceRightX = 7.2;
+
+      const buildFenceRun = (x1, z1, x2, z2) => {
+        const len = Math.hypot(x2 - x1, z2 - z1);
+        const cx = (x1 + x2) / 2;
+        const cz = (z1 + z2) / 2;
+        const angle = Math.atan2(x2 - x1, z2 - z1);
+        const g = new THREE.Group();
+        g.position.set(cx, 0, cz);
+        g.rotation.y = angle;
+
+        // Posts & top cap
+        const posts = Math.max(2, Math.floor(len / 2.2) + 1);
+        for (let i = 0; i < posts; i++) {
+          const pz = -len / 2 + (i * len) / (posts - 1);
+          g.add(createBox(0.12, fenceH + 0.05, 0.12, fencePostMat, 0, (fenceH + 0.05) / 2, pz));
+        }
+        g.add(createBox(0.15, 0.05, len + 0.12, fencePostMat, 0, fenceH + 0.06, 0));
+
+        // Horizontal cedar slats
+        const slats = 10;
+        for (let s = 0; s < slats; s++) {
+          const sy = 0.14 + s * ((fenceH - 0.18) / slats);
+          g.add(createBox(0.035, 0.13, len, fenceWoodMat, 0.03, sy, 0));
+        }
+        rootGroup.add(g);
+      };
+
+      buildFenceRun(fenceLeftX, houseFaceZ, fenceLeftX, 6.2);
+      buildFenceRun(fenceRightX, houseFaceZ, fenceRightX, 6.2);
+
+      // Organic Trees, Boxwood Hedges & Mulch Beds
+      const foliageDark = new THREE.MeshStandardMaterial({ color: 0x264D23, roughness: 0.9 });
+      const foliageMid = new THREE.MeshStandardMaterial({ color: 0x386E31, roughness: 0.88 });
+      const foliageLight = new THREE.MeshStandardMaterial({ color: 0x528C41, roughness: 0.86 });
+      const trunkMat = new THREE.MeshStandardMaterial({ color: 0x4E3829, roughness: 0.92 });
+
+      const addOrganicTree = (x, z, s = 1.0) => {
+        const g = new THREE.Group();
+        g.position.set(x, 0, z);
+        const trunk = new THREE.Mesh(new THREE.CylinderGeometry(0.1 * s, 0.18 * s, 1.6 * s, 8), trunkMat);
+        trunk.position.y = 0.8 * s;
+        trunk.castShadow = true;
+        g.add(trunk);
+
+        const clusters = [
+          [0, 2.0, 0, 0.95, foliageDark],
+          [0.45, 2.35, 0.25, 0.72, foliageMid],
+          [-0.45, 2.25, -0.2, 0.75, foliageMid],
+          [0.15, 2.75, -0.15, 0.65, foliageLight],
+          [-0.25, 1.85, 0.45, 0.62, foliageLight]
+        ];
+        clusters.forEach(([cx, cy, cz, r, m]) => {
+          const mesh = new THREE.Mesh(new THREE.IcosahedronGeometry(r * s, 1), m);
+          mesh.position.set(cx * s, cy * s, cz * s);
+          mesh.castShadow = true;
+          mesh.receiveShadow = true;
+          g.add(mesh);
+        });
+        rootGroup.add(g);
+      };
+
+      const addHedge = (x, z, len, rotY = 0) => {
+        const g = new THREE.Group();
+        g.position.set(x, 0, z);
+        g.rotation.y = rotY;
+        const count = Math.max(2, Math.floor(len / 0.55));
+        for (let i = 0; i < count; i++) {
+          const pos = -len / 2 + (i + 0.5) * (len / count);
+          const bush = new THREE.Mesh(new THREE.IcosahedronGeometry(0.32, 1), i % 2 === 0 ? foliageMid : foliageLight);
+          bush.position.set(0, 0.26, pos);
+          bush.scale.set(0.95, 0.85, 1.15);
+          bush.castShadow = true;
+          g.add(bush);
+        }
+        rootGroup.add(g);
+      };
+
+      // Mulch beds with stone curbing along fence sides
+      [-6.3, 6.3].forEach(mx => {
+        rootGroup.add(createBox(1.5, 0.06, 4.6, mulchMat, mx, 0.03, 0.4, false, true));
+        rootGroup.add(createBox(0.12, 0.1, 4.68, stoneCurbMat, mx > 0 ? mx - 0.78 : mx + 0.78, 0.05, 0.4));
+      });
+
+      addOrganicTree(-6.2, -0.8, 1.25);
+      addOrganicTree(6.3, -0.6, 1.35);
+      addOrganicTree(-6.0, 5.2, 1.05);
+      addOrganicTree(6.2, 5.4, 1.1);
+
+      // Distant neighborhood tree silhouettes beyond the fence
+      addOrganicTree(-11.5, -5.5, 1.9);
+      addOrganicTree(11.8, -4.8, 2.1);
+      addOrganicTree(-12.5, 4.0, 1.7);
+      addOrganicTree(12.2, 4.5, 1.8);
+
+      addHedge(-6.1, 1.6, 2.2);
+      addHedge(6.1, 1.6, 2.2);
+
+      /* -------------------------------------------------------------------
+         D. DECK PLATFORM(S) WITH PICTURE FRAME BORDER, FOOTINGS & STAIRS
+         ------------------------------------------------------------------- */
+      const isMultiTier = state.projectType === 'multi_tier';
+      const upperD = isMultiTier ? D * 0.52 : D;
+      const lowerD = isMultiTier ? D * 0.48 : 0;
+      const lowerElev = 0.28;
+
+      const buildDeckPlatform = (w, d, yTop, centerZ, withFootings = true) => {
+        const innerW = w - 0.28;
+        const innerD = d - 0.28;
+        // Main decking surface
+        rootGroup.add(createBox(innerW, deckThick, innerD, deckMat, 0, yTop - deckThick / 2, centerZ));
+        // Contrasting Picture Frame Border (Front, Back, Left, Right)
+        rootGroup.add(createBox(w, deckThick + 0.005, 0.15, borderMat, 0, yTop - deckThick / 2, centerZ + d / 2 - 0.075));
+        rootGroup.add(createBox(w, deckThick + 0.005, 0.15, borderMat, 0, yTop - deckThick / 2, centerZ - d / 2 + 0.075));
+        rootGroup.add(createBox(0.15, deckThick + 0.005, innerD, borderMat, -w / 2 + 0.075, yTop - deckThick / 2, centerZ));
+        rootGroup.add(createBox(0.15, deckThick + 0.005, innerD, borderMat, w / 2 - 0.075, yTop - deckThick / 2, centerZ));
+
+        // Solid fascia skirting & concrete footings if elevated
+        if (withFootings && yTop > 0.22) {
+          const postH = yTop - deckThick;
+          const pxList = [-w / 2 + 0.24, 0, w / 2 - 0.24];
+          const pzList = [centerZ - d / 2 + 0.26, centerZ + d / 2 - 0.24];
+          pxList.forEach(px => {
+            pzList.forEach(pz => {
+              rootGroup.add(createBox(0.14, postH, 0.14, borderMat, px, postH / 2, pz));
+              const footing = new THREE.Mesh(new THREE.CylinderGeometry(0.14, 0.16, 0.12, 12), concreteMat);
+              footing.position.set(px, 0.06, pz);
+              footing.receiveShadow = true;
+              rootGroup.add(footing);
+            });
+          });
+        }
+      };
+
+      if (isMultiTier) {
+        const upperCenterZ = houseFaceZ + upperD / 2;
+        const lowerCenterZ = houseFaceZ + upperD + lowerD / 2;
+        buildDeckPlatform(W, upperD, elev, upperCenterZ, true);
+        buildDeckPlatform(W * 0.94, lowerD, lowerElev, lowerCenterZ, true);
+
+        // Wide full-width transition stairs connecting Upper to Lower tier
+        const transSteps = 2;
+        const stepDrop = (elev - lowerElev) / transSteps;
+        for (let s = 0; s < transSteps; s++) {
+          const sy = elev - stepDrop * (s + 0.5);
+          const sz = houseFaceZ + upperD + 0.16 + s * 0.28;
+          rootGroup.add(createBox(W * 0.56, stepDrop, 0.28, borderMat, 0, sy, sz));
+          if (state.addons.ledLighting) {
+            rootGroup.add(createBox(W * 0.5, 0.025, 0.025, warmLedMat, 0, elev - stepDrop * s - 0.02, sz + 0.145, false, false));
+          }
+        }
+      } else {
+        buildDeckPlatform(W, D, elev, deckCenterZ, true);
+      }
+
+      // Ground transition stairs & flagstone stepping pathway
+      const stairW = Math.min(1.65, W * 0.36);
+      const stairX = W / 2 - stairW / 2 - 0.45;
+      let pathStartZ = deckFrontZ + 0.55;
+
+      if (!isMultiTier && proj.hasStairs && elev > 0.26) {
+        const steps = elev > 0.58 ? 4 : 2;
+        const stepH = elev / steps;
+        const stepD = 0.28;
+        for (let s = 0; s < steps; s++) {
+          const sy = elev - stepH * (s + 0.5);
+          const sz = deckFrontZ + stepD * (s + 0.5);
+          rootGroup.add(createBox(stairW, stepH, stepD, deckMat, stairX, sy, sz));
+          if (state.addons.ledLighting) {
+            rootGroup.add(createBox(stairW * 0.8, 0.025, 0.025, warmLedMat, stairX, elev - stepH * s - 0.025, sz + stepD / 2 + 0.01, false, false));
+          }
+        }
+        pathStartZ = deckFrontZ + steps * stepD + 0.45;
+      } else {
+        // Stone transition landing step
+        rootGroup.add(createBox(1.5, 0.08, 0.55, paverMat, 0, 0.04, deckFrontZ + 0.32, false, true));
+        pathStartZ = deckFrontZ + 0.9;
+      }
+
+      // Flagstone Stepping Pathway into the yard
+      const pathX = (!isMultiTier && proj.hasStairs) ? stairX : 0;
+      for (let p = 0; p < 5; p++) {
+        const pz = pathStartZ + p * 0.72;
+        rootGroup.add(createBox(0.92, 0.05, 0.46, paverMat, pathX + Math.sin(p * 0.55) * 0.14, 0.025, pz, false, true));
+      }
+
+      /* -------------------------------------------------------------------
+         E. OVERHEAD STRUCTURES: CEDAR PERGOLA, LOUVERED PERGOLA, OR PAVILION
+         ------------------------------------------------------------------- */
+      const structH = 2.15;
+      const topY = elev + structH;
+      const inset = 0.22;
+      const xL = -W / 2 + inset;
+      const xR = W / 2 - inset;
+      const zB = houseFaceZ + inset;
+      const zF = deckFrontZ - inset;
+
+      if (proj.hasPergola) {
+        const isAlum = proj.pergolaStyle === 'aluminum';
+        const pMat = isAlum ? aluminumMat : cedarMat;
+        const postSize = isAlum ? 0.14 : 0.16;
+        const postXs = W > 4.6 ? [xL, 0, xR] : [xL, xR];
+
+        postXs.forEach(px => {
+          rootGroup.add(createBox(postSize, structH, postSize, pMat, px, elev + structH / 2, zF));
+          rootGroup.add(createBox(postSize, structH, postSize, pMat, px, elev + structH / 2, zB));
+          // Steel post base trim
+          rootGroup.add(createBox(postSize + 0.04, 0.12, postSize + 0.04, aluminumMat, px, elev + 0.06, zF));
+          rootGroup.add(createBox(postSize + 0.04, 0.12, postSize + 0.04, aluminumMat, px, elev + 0.06, zB));
+
+          // Cedar decorative knee braces
+          if (!isAlum) {
+            const braceL = createBox(0.08, 0.52, 0.08, cedarMat, px + (px < 0 ? 0.18 : -0.18), topY - 0.28, zF);
+            braceL.rotation.z = px < 0 ? -Math.PI / 4 : Math.PI / 4;
+            rootGroup.add(braceL);
+          }
+
+          if (state.addons.ledLighting) {
+            rootGroup.add(createBox(0.08, 0.12, 0.04, warmLedMat, px, elev + structH * 0.72, zF + postSize / 2 + 0.01, false, false));
+          }
+        });
+
+        const beamH = isAlum ? 0.2 : 0.18;
+        const overhang = isAlum ? 0.08 : 0.36;
+        rootGroup.add(createBox(W + overhang, beamH, 0.14, pMat, 0, topY, zF));
+        rootGroup.add(createBox(W + overhang, beamH, 0.14, pMat, 0, topY, zB));
+        rootGroup.add(createBox(0.14, beamH, D + overhang, pMat, xL, topY, deckCenterZ));
+        rootGroup.add(createBox(0.14, beamH, D + overhang, pMat, xR, topY, deckCenterZ));
+
+        if (isAlum) {
+          const louverCount = Math.max(7, Math.floor(D / 0.23));
+          for (let i = 1; i < louverCount; i++) {
+            const lz = zB + (i * (zF - zB)) / louverCount;
+            const blade = createBox(W - inset * 2, 0.03, 0.15, aluminumMat, 0, topY + 0.02, lz);
+            blade.rotation.x = 0.42;
+            rootGroup.add(blade);
+          }
+        } else {
+          const rafterCount = Math.max(7, Math.floor(W / 0.4));
+          for (let i = 0; i <= rafterCount; i++) {
+            const rx = xL + (i * (xR - xL)) / rafterCount;
+            rootGroup.add(createBox(0.07, 0.15, D + 0.48, cedarMat, rx, topY + 0.13, deckCenterZ));
+          }
+          const purlinCount = Math.max(5, Math.floor(D / 0.5));
+          for (let j = 0; j <= purlinCount; j++) {
+            const pz = zB + (j * (zF - zB)) / purlinCount;
+            rootGroup.add(createBox(W + 0.32, 0.04, 0.06, cedarMat, 0, topY + 0.22, pz));
+          }
+        }
+      } else if (state.projectType === 'patio_pavilion') {
+        // Heavy Timber Posts + Full Gabled Roof + Vaulted Cedar Ceiling + Ceiling Fan
+        const postSize = 0.2;
+        const postXs = [xL, xR];
+        postXs.forEach(px => {
+          rootGroup.add(createBox(postSize, structH, postSize, cedarMat, px, elev + structH / 2, zF));
+          rootGroup.add(createBox(postSize, structH, postSize, cedarMat, px, elev + structH / 2, zB));
+          rootGroup.add(createBox(postSize + 0.06, 0.16, postSize + 0.06, aluminumMat, px, elev + 0.08, zF));
+          rootGroup.add(createBox(postSize + 0.06, 0.16, postSize + 0.06, aluminumMat, px, elev + 0.08, zB));
+        });
+
+        // Carrying Beams
+        rootGroup.add(createBox(W + 0.3, 0.22, 0.18, cedarMat, 0, topY, zF));
+        rootGroup.add(createBox(W + 0.3, 0.22, 0.18, cedarMat, 0, topY, zB));
+        rootGroup.add(createBox(0.18, 0.22, D + 0.3, cedarMat, xL, topY, deckCenterZ));
+        rootGroup.add(createBox(0.18, 0.22, D + 0.3, cedarMat, xR, topY, deckCenterZ));
+
+        // Gabled Roof Geometry
+        const ridgeH = 1.05;
+        const halfSpan = (W + 0.6) / 2;
+        const slopeLen = Math.hypot(halfSpan, ridgeH);
+        const slopeAngle = Math.atan2(ridgeH, halfSpan);
+
+        // Left & Right Vaulted Cedar Ceiling + Standing-Seam Metal Roof
+        [-1, 1].forEach(side => {
+          const roofPanel = createBox(slopeLen, 0.12, D + 0.65, roofMetalMat, side * halfSpan / 2, topY + ridgeH / 2 + 0.14, deckCenterZ);
+          roofPanel.rotation.z = -side * slopeAngle;
+          rootGroup.add(roofPanel);
+
+          const ceilingPanel = createBox(slopeLen - 0.1, 0.06, D + 0.4, cedarMat, side * halfSpan / 2, topY + ridgeH / 2 + 0.06, deckCenterZ);
+          ceilingPanel.rotation.z = -side * slopeAngle;
+          rootGroup.add(ceilingPanel);
+        });
+
+        // Exposed King-Post Truss on Front Gable
+        rootGroup.add(createBox(0.14, ridgeH, 0.14, cedarMat, 0, topY + ridgeH / 2, zF));
+        // Ridge Beam
+        rootGroup.add(createBox(0.14, 0.18, D + 0.6, cedarMat, 0, topY + ridgeH + 0.06, deckCenterZ));
+
+        // Modern Black Ceiling Fan
+        ceilingFanGroup = new THREE.Group();
+        ceilingFanGroup.position.set(0, topY + ridgeH - 0.45, deckCenterZ);
+        ceilingFanGroup.add(createBox(0.05, 0.55, 0.05, aluminumMat, 0, 0.27, 0));
+        const hub = new THREE.Mesh(new THREE.CylinderGeometry(0.12, 0.12, 0.09, 12), aluminumMat);
+        ceilingFanGroup.add(hub);
+        for (let b = 0; b < 4; b++) {
+          const blade = createBox(0.68, 0.02, 0.11, aluminumMat, 0, 0, 0);
+          blade.rotation.y = (b * Math.PI) / 2;
+          blade.position.set(Math.cos(blade.rotation.y) * 0.36, 0, -Math.sin(blade.rotation.y) * 0.36);
+          ceilingFanGroup.add(blade);
+        }
+        rootGroup.add(ceilingFanGroup);
+
+        // Recessed Warm Ceiling Downlights
+        if (isNight || state.addons.ledLighting) {
+          [-W * 0.26, W * 0.26].forEach(lx => {
+            rootGroup.add(createBox(0.12, 0.03, 0.12, warmLedMat, lx, topY + 0.42, deckCenterZ, false, false));
+          });
+        }
+      }
+
+      /* -------------------------------------------------------------------
+         F. RAILINGS (NONE, HORIZONTAL CABLE, BLACK ALUMINUM, FRAMELESS GLASS)
+         ------------------------------------------------------------------- */
+      if (state.railing !== 'none') {
+        const railH = 0.84;
+
+        const buildRailingSegment = (x1, z1, x2, z2, yBase) => {
+          const len = Math.hypot(x2 - x1, z2 - z1);
+          if (len < 0.22) return;
+          const cx = (x1 + x2) / 2;
+          const cz = (z1 + z2) / 2;
+          const angle = Math.atan2(x2 - x1, z2 - z1);
+
+          const seg = new THREE.Group();
+          seg.position.set(cx, yBase, cz);
+          seg.rotation.y = angle;
+
+          if (state.railing === 'glass') {
+            seg.add(createBox(0.025, railH - 0.06, len - 0.08, glassMat, 0, railH / 2 + 0.03, 0, false, false));
+            seg.add(createBox(0.04, 0.035, len, aluminumMat, 0, railH, 0));
+            const spigots = Math.max(2, Math.floor(len / 0.85) + 1);
+            for (let c = 0; c < spigots; c++) {
+              const czPos = -len / 2 + 0.14 + (c * (len - 0.28)) / Math.max(1, spigots - 1);
+              seg.add(createBox(0.06, 0.13, 0.06, stainlessMat, 0, 0.065, czPos));
+            }
+          } else if (state.railing === 'cable') {
+            seg.add(createBox(0.07, 0.05, len, aluminumMat, 0, railH, 0));
+            const posts = Math.max(2, Math.floor(len / 1.1) + 1);
+            for (let p = 0; p < posts; p++) {
+              const pz = -len / 2 + 0.04 + (p * (len - 0.08)) / Math.max(1, posts - 1);
+              seg.add(createBox(0.065, railH, 0.065, aluminumMat, 0, railH / 2, pz));
+            }
+            for (let c = 1; c <= 6; c++) {
+              const cy = (c * (railH - 0.08)) / 7 + 0.04;
+              seg.add(createBox(0.012, 0.012, len - 0.08, stainlessMat, 0, cy, 0, false, false));
+            }
+          } else {
+            // Black Aluminum Pickets
+            seg.add(createBox(0.07, 0.05, len, aluminumMat, 0, railH, 0));
+            seg.add(createBox(0.05, 0.04, len, aluminumMat, 0, 0.08, 0));
+            seg.add(createBox(0.075, railH, 0.075, aluminumMat, 0, railH / 2, -len / 2 + 0.04));
+            seg.add(createBox(0.075, railH, 0.075, aluminumMat, 0, railH / 2, len / 2 - 0.04));
+            const count = Math.floor((len - 0.16) / 0.14);
+            for (let b = 1; b <= count; b++) {
+              const bz = -len / 2 + (b * len) / (count + 1);
+              seg.add(createBox(0.02, railH - 0.08, 0.02, aluminumMat, 0, railH / 2, bz));
+            }
+          }
+
+          if (state.addons.ledLighting) {
+            seg.add(createBox(0.02, 0.02, len - 0.1, warmLedMat, 0, railH - 0.04, 0, false, false));
+          }
+          rootGroup.add(seg);
+        };
+
+        const rInset = 0.08;
+        if (isMultiTier) {
+          if (!state.addons.privacyScreen) {
+            buildRailingSegment(-W / 2 + rInset, houseFaceZ + rInset, -W / 2 + rInset, houseFaceZ + upperD - rInset, elev);
+          }
+          buildRailingSegment(W / 2 - rInset, houseFaceZ + rInset, W / 2 - rInset, houseFaceZ + upperD - rInset, elev);
+        } else {
+          if (!state.addons.privacyScreen) {
+            buildRailingSegment(-W / 2 + rInset, houseFaceZ + rInset, -W / 2 + rInset, deckFrontZ - rInset, elev);
+          }
+          buildRailingSegment(W / 2 - rInset, houseFaceZ + rInset, W / 2 - rInset, deckFrontZ - rInset, elev);
+          if (proj.hasStairs && elev > 0.26) {
+            buildRailingSegment(-W / 2 + rInset, deckFrontZ - rInset, stairX - stairW / 2 - 0.05, deckFrontZ - rInset, elev);
+            buildRailingSegment(stairX + stairW / 2 + 0.05, deckFrontZ - rInset, W / 2 - rInset, deckFrontZ - rInset, elev);
+          } else {
+            buildRailingSegment(-W / 2 + rInset, deckFrontZ - rInset, W / 2 - rInset, deckFrontZ - rInset, elev);
+          }
+        }
+      }
+
+      /* -------------------------------------------------------------------
+         G. UPGRADES: PRIVACY SCREEN, LED LIGHTING, LOUNGE + FIRE PIT, KITCHEN
+         ------------------------------------------------------------------- */
+      if (state.addons.privacyScreen) {
+        const screenH = 1.72;
+        const screenX = -W / 2 + 0.08;
+        const screenLen = (isMultiTier ? upperD : D) * 0.78;
+        const startZ = houseFaceZ + 0.16;
+
+        rootGroup.add(createBox(0.08, screenH, 0.08, aluminumMat, screenX, elev + screenH / 2, startZ));
+        rootGroup.add(createBox(0.08, screenH, 0.08, aluminumMat, screenX, elev + screenH / 2, startZ + screenLen));
+
+        for (let i = 0; i < 14; i++) {
+          const sy = elev + 0.14 + i * ((screenH - 0.18) / 14);
+          rootGroup.add(createBox(0.035, 0.075, screenLen, cedarMat, screenX, sy, startZ + screenLen / 2));
+        }
+      }
+
+      if (state.addons.ledLighting) {
+        const lightCount = Math.max(3, Math.floor(W / 1.05));
+        for (let i = 0; i < lightCount; i++) {
+          const lx = -W / 2 + 0.4 + (i * (W - 0.8)) / Math.max(1, lightCount - 1);
+          rootGroup.add(createBox(0.14, 0.035, 0.04, warmLedMat, lx, (isMultiTier ? lowerElev : elev) - 0.05, deckFrontZ + 0.03, false, false));
+        }
+        const deckWarmGlow = new THREE.PointLight(0xFDE68A, isNight ? 1.25 : 0.45, 8.5);
+        deckWarmGlow.position.set(0, elev + 1.75, deckCenterZ);
+        rootGroup.add(deckWarmGlow);
+      }
+
+      if (state.addons.furniture) {
+        const sofaFrameMat = new THREE.MeshStandardMaterial({ color: 0x29323D, roughness: 0.68 });
+        const cushionMat = new THREE.MeshStandardMaterial({ color: 0xEFECE6, roughness: 0.92 });
+        const rugMat = new THREE.MeshStandardMaterial({ color: 0xD6D3CD, roughness: 0.95 });
+        const fireTableMat = new THREE.MeshStandardMaterial({ color: 0x475569, roughness: 0.75 });
+        const flameMat = new THREE.MeshBasicMaterial({ color: 0xFB923C });
+
+        const fElev = isMultiTier ? lowerElev : elev;
+        const fx = -W * 0.12;
+        const fz = isMultiTier ? (houseFaceZ + upperD + lowerD * 0.54) : deckCenterZ + 0.08;
+
+        // Outdoor woven rug
+        rootGroup.add(createBox(2.2, 0.015, 1.6, rugMat, fx + 0.15, fElev + 0.008, fz, false, true));
+
+        // Sectional Outdoor Sofa
+        rootGroup.add(createBox(1.55, 0.18, 0.58, sofaFrameMat, fx, fElev + 0.1, fz - 0.44));
+        rootGroup.add(createBox(1.48, 0.14, 0.52, cushionMat, fx, fElev + 0.25, fz - 0.44));
+        rootGroup.add(createBox(1.55, 0.34, 0.12, sofaFrameMat, fx, fElev + 0.33, fz - 0.7));
+        rootGroup.add(createBox(1.46, 0.24, 0.12, cushionMat, fx, fElev + 0.39, fz - 0.62));
+
+        // Linear Stone Fire Pit + Animated Flame
+        rootGroup.add(createBox(0.84, 0.28, 0.48, fireTableMat, fx, fElev + 0.15, fz + 0.32));
+        fireFlameMesh = createBox(0.42, 0.13, 0.14, flameMat, fx, fElev + 0.33, fz + 0.32, false, false);
+        rootGroup.add(fireFlameMesh);
+
+        if (isNight) {
+          const fireLight = new THREE.PointLight(0xFB923C, 1.0, 4.5);
+          fireLight.position.set(fx, fElev + 0.55, fz + 0.32);
+          rootGroup.add(fireLight);
+        }
+
+        // Accent Lounge Chair
+        const cx = fx + 1.12;
+        rootGroup.add(createBox(0.56, 0.18, 0.56, sofaFrameMat, cx, fElev + 0.1, fz + 0.14));
+        rootGroup.add(createBox(0.48, 0.14, 0.48, cushionMat, cx, fElev + 0.25, fz + 0.14));
+        rootGroup.add(createBox(0.1, 0.34, 0.56, sofaFrameMat, cx + 0.24, fElev + 0.33, fz + 0.14));
+      }
+
+      if (state.addons.kitchenIsland) {
+        const kx = W / 2 - 0.62;
+        const kz = houseFaceZ + 0.95;
+        // Stone-clad island base
+        rootGroup.add(createBox(0.68, 0.72, 1.55, stoneMat, kx, elev + 0.36, kz));
+        // Dark granite countertop
+        rootGroup.add(createBox(0.78, 0.06, 1.65, aluminumMat, kx, elev + 0.75, kz));
+        // Stainless steel grill hood
+        rootGroup.add(createBox(0.48, 0.34, 0.66, stainlessMat, kx, elev + 0.94, kz - 0.12));
+        // Stainless access doors
+        rootGroup.add(createBox(0.04, 0.42, 0.54, stainlessMat, kx - 0.34, elev + 0.34, kz - 0.12));
+      }
+
+      // Decorative Stone Planter on front-left corner of deck
+      const planterY = isMultiTier ? lowerElev : elev;
+      rootGroup.add(createBox(0.38, 0.36, 0.38, paverMat, -W / 2 + 0.42, planterY + 0.18, deckFrontZ - 0.42));
+      const planterBush = new THREE.Mesh(new THREE.IcosahedronGeometry(0.24, 1), foliageLight);
+      planterBush.position.set(-W / 2 + 0.42, planterY + 0.48, deckFrontZ - 0.42);
+      planterBush.castShadow = true;
+      rootGroup.add(planterBush);
+
+      // Update Viewport Badge
+      document.getElementById('viewport-badge').textContent = proj.name;
+      document.getElementById('viewport-sqft').textContent = `${getArea()} sq ft`;
+    }
+
+    /* =========================================================================
+       6. 4-STEP UI RENDERING (STRICT PART B DESIGN SYSTEM)
+       ========================================================================= */
+    function renderStep() {
+      const container = document.getElementById('step-content');
+      const progressBar = document.getElementById('progress-bar');
+      const stepCounter = document.getElementById('step-counter');
+      const btnBack = document.getElementById('btn-back');
+      const btnNext = document.getElementById('btn-next');
+      const btnNextText = document.getElementById('btn-next-text');
+
+      progressBar.style.transform = `scaleX(${state.step / 4})`;
+      stepCounter.textContent = `Step ${state.step} of 4`;
+      btnBack.classList.toggle('hidden', state.step === 1);
+
+      if (state.step < 4) {
+        btnNext.classList.remove('hidden');
+        btnNextText.textContent = state.step === 3 ? 'See your estimate' : `Continue to step ${state.step + 1}`;
+      } else {
+        btnNext.classList.add('hidden');
+      }
+
+      if (state.step === 1) {
+        container.innerHTML = `
+          <div class="step-animate">
+            <h2 class="heading-5 text-slate-900 mb-1">What are we building?</h2>
+            <p class="body-6 text-slate-500 mb-4">Select a structure to preview it live in your 3D backyard.</p>
+            <div class="grid grid-cols-2 gap-3">
+              ${PROJECT_TYPES.map(p => {
+                const selected = state.projectType === p.id;
+                return `
+                  <button type="button" onclick="selectProjectType('${p.id}')"
+                    class="motion-surface relative text-left p-3 rounded-2xl border active:scale-[0.98] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500 ${
+                      selected
+                        ? 'border-brand-600 bg-brand-50'
+                        : 'border-slate-200 bg-white hover:border-slate-300 hover:bg-slate-50'
+                    }">
+                    <span class="absolute top-3 right-3 w-5 h-5 rounded-full flex items-center justify-center ${
+                      selected ? 'bg-brand-600 text-white' : 'border border-slate-300 bg-white'
+                    }">
+                      ${selected ? '<i class="ph ph-check text-xs"></i>' : ''}
+                    </span>
+                    <div class="w-8 h-8 rounded-lg flex items-center justify-center mb-2 ${
+                      selected ? 'bg-white text-brand-600' : 'bg-slate-100 text-slate-700'
+                    }">
+                      <i class="ph ${p.icon} text-lg"></i>
+                    </div>
+                    <div class="title-4 text-slate-900 pr-4">${p.name}</div>
+                    <div class="caption-5 text-slate-500 mt-1">${p.subtitle}</div>
+                  </button>
+                `;
+              }).join('')}
+            </div>
+          </div>
+        `;
+      } else if (state.step === 2) {
+        container.innerHTML = `
+          <div class="step-animate">
+            <div class="flex items-center justify-between gap-2 mb-1">
+              <h2 class="heading-5 text-slate-900">Set dimensions</h2>
+              <span id="step-area-pill" class="caption-3 mono-num text-brand-700 bg-brand-50 px-3 py-1 rounded-full">
+                ${getArea()} sq ft
+              </span>
+            </div>
+            <p class="body-6 text-slate-500 mb-4">Choose a standard size or adjust the sliders below.</p>
+
+            <div class="grid grid-cols-3 gap-2 mb-4">
+              ${SIZE_PRESETS.map(p => {
+                const active = state.width === p.width && state.depth === p.depth;
+                return `
+                  <button type="button" onclick="applyPreset(${p.width}, ${p.depth})"
+                    class="motion-surface py-2 px-2 rounded-xl border text-center active:scale-[0.98] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500 ${
+                      active
+                        ? 'border-brand-600 bg-brand-50 text-brand-700'
+                        : 'border-slate-200 bg-white text-slate-800 hover:bg-slate-50'
+                    }">
+                    <div class="button-xsm">${p.label}</div>
+                    <div class="caption-5 mono-num opacity-80 mt-0.5">${p.sub}</div>
+                  </button>
+                `;
+              }).join('')}
+            </div>
+
+            <div class="mb-3 p-4 rounded-2xl bg-slate-50 border border-slate-200">
+              <div class="flex justify-between items-center mb-3">
+                <label for="slider-width" class="title-5 text-slate-600">Width along house</label>
+                <span id="val-width" class="body-4 mono-num text-slate-900">${state.width} ft</span>
+              </div>
+              <input id="slider-width" type="range" min="10" max="26" step="1" value="${state.width}" oninput="updateDimension('width', this.value)" />
+              <div class="flex justify-between caption-5 mono-num text-slate-400 mt-2">
+                <span>10 ft</span><span>26 ft</span>
+              </div>
+            </div>
+
+            <div class="p-4 rounded-2xl bg-slate-50 border border-slate-200">
+              <div class="flex justify-between items-center mb-3">
+                <label for="slider-depth" class="title-5 text-slate-600">Depth into yard</label>
+                <span id="val-depth" class="body-4 mono-num text-slate-900">${state.depth} ft</span>
+              </div>
+              <input id="slider-depth" type="range" min="8" max="20" step="1" value="${state.depth}" oninput="updateDimension('depth', this.value)" />
+              <div class="flex justify-between caption-5 mono-num text-slate-400 mt-2">
+                <span>8 ft</span><span>20 ft</span>
+              </div>
+            </div>
+          </div>
+        `;
+      } else if (state.step === 3) {
+        container.innerHTML = `
+          <div class="step-animate space-y-6">
+            <div>
+              <h2 class="heading-5 text-slate-900 mb-1">Materials and upgrades</h2>
+              <p class="body-6 text-slate-500">Every selection updates the 3D scene immediately.</p>
+            </div>
+
+            <div>
+              <div class="title-5 text-slate-500 mb-2">Decking finish</div>
+              <div class="grid grid-cols-2 gap-2">
+                ${MATERIALS.map(m => {
+                  const selected = state.material === m.id;
+                  return `
+                    <button type="button" onclick="selectMaterial('${m.id}')"
+                      class="motion-surface flex items-center gap-2 p-2 rounded-xl border text-left active:scale-[0.98] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500 ${
+                        selected ? 'border-brand-600 bg-brand-50' : 'border-slate-200 bg-white hover:bg-slate-50'
+                      }">
+                      <span class="w-5 h-5 rounded shrink-0 border border-black/15" style="background-color: ${m.hex};"></span>
+                      <span class="caption-3 text-slate-800">${m.short}</span>
+                    </button>
+                  `;
+                }).join('')}
+              </div>
+            </div>
+
+            <div>
+              <div class="title-5 text-slate-500 mb-2">Railing style</div>
+              <div class="grid grid-cols-2 gap-2">
+                ${RAILINGS.map(r => {
+                  const selected = state.railing === r.id;
+                  return `
+                    <button type="button" onclick="selectRailing('${r.id}')"
+                      class="motion-surface py-2 px-3 rounded-xl border button-xsm text-center active:scale-[0.98] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500 ${
+                        selected ? 'border-brand-600 bg-brand-50 text-brand-700' : 'border-slate-200 bg-white text-slate-700 hover:bg-slate-50'
+                      }">
+                      ${r.name}
+                    </button>
+                  `;
+                }).join('')}
+              </div>
+            </div>
+
+            <div>
+              <div class="title-5 text-slate-500 mb-2">Custom upgrades</div>
+              <div class="space-y-2">
+                ${ADDONS.map(a => {
+                  const on = state.addons[a.id];
+                  return `
+                    <button type="button" onclick="toggleAddon('${a.id}')"
+                      class="motion-surface w-full flex items-center justify-between p-3 rounded-2xl border text-left active:scale-[0.98] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500 ${
+                        on ? 'border-brand-600 bg-brand-50' : 'border-slate-200 bg-white hover:bg-slate-50'
+                      }">
+                      <div class="pr-3">
+                        <div class="title-4 text-slate-900">${a.name}</div>
+                        <div class="caption-5 text-slate-500 mt-0.5">${a.desc}</div>
+                      </div>
+                      <div class="w-10 h-6 rounded-full p-0.5 shrink-0 motion-surface ${on ? 'bg-brand-600' : 'bg-slate-300'}">
+                        <div class="w-5 h-5 rounded-full bg-white shadow-sm motion-surface ${on ? 'translate-x-4' : 'translate-x-0'}"></div>
+                      </div>
+                    </button>
+                  `;
+                }).join('')}
+              </div>
+            </div>
+          </div>
+        `;
+      } else if (state.step === 4) {
+        const est = calculateEstimate();
+        container.innerHTML = `
+          <div class="step-animate space-y-4">
+            <h2 class="heading-5 text-slate-900">Your instant estimate</h2>
+
+            <!-- Dark Estimate Summary Card (Approved #181818 & #272727, No Financing Line) -->
+            <div class="p-4 rounded-2xl bg-[#181818] text-white space-y-3">
+              <div class="flex items-center justify-between">
+                <span class="caption-4 text-slate-400">Estimated cost range</span>
+                <span class="caption-3 mono-num text-brand-200">${getArea()} sq ft</span>
+              </div>
+
+              <div class="heading-5 mono-num text-white">
+                ${formatUSD(est.low)} to ${formatUSD(est.high)}
+              </div>
+
+              <div class="p-2 rounded-lg bg-[#272727] flex items-center justify-between gap-2">
+                <span class="caption-4 text-slate-300 flex items-center gap-1">
+                  <i class="ph ph-clock text-sm text-slate-400"></i>
+                  Build time: <span class="mono-num text-white">${est.proj.buildDays}</span>
+                </span>
+                <span class="caption-4 text-slate-300 truncate">${est.mat.short}</span>
+              </div>
+            </div>
+
+            <!-- Itemized Breakdown -->
+            <div class="p-4 rounded-2xl bg-slate-50 border border-slate-200 space-y-2">
+              <div class="flex justify-between gap-2">
+                <span class="caption-5 text-slate-600">Base structure (${est.proj.name})</span>
+                <span class="caption-3 mono-num text-slate-900">${formatUSD(est.baseStructure)}</span>
+              </div>
+              ${est.materialUpgrade > 0 ? `
+                <div class="flex justify-between gap-2">
+                  <span class="caption-5 text-slate-600">${est.mat.name} finish</span>
+                  <span class="caption-3 mono-num text-slate-900">+${formatUSD(est.materialUpgrade)}</span>
+                </div>
+              ` : ''}
+              ${est.railingCost > 0 ? `
+                <div class="flex justify-between gap-2">
+                  <span class="caption-5 text-slate-600">${est.rail.name} railings</span>
+                  <span class="caption-3 mono-num text-slate-900">${formatUSD(est.railingCost)}</span>
+                </div>
+              ` : ''}
+              ${est.addonsCost > 0 ? `
+                <div class="flex justify-between gap-2">
+                  <span class="caption-5 text-slate-600">Custom upgrades</span>
+                  <span class="caption-3 mono-num text-slate-900">${formatUSD(est.addonsCost)}</span>
+                </div>
+              ` : ''}
+            </div>
+
+            ${state.quoteSubmitted ? `
+              <!-- Calm, Specific Confirmation Card with 3D Snapshot -->
+              <div class="p-4 rounded-2xl bg-emerald-50 border border-emerald-200 space-y-3">
+                <div class="flex items-center gap-2">
+                  <div class="w-8 h-8 rounded-lg bg-emerald-600 text-white flex items-center justify-center shrink-0">
+                    <i class="ph ph-check text-base"></i>
+                  </div>
+                  <div>
+                    <div class="title-4 text-emerald-950">Quote sent to ${CONFIG.companyName}</div>
+                    <div class="caption-5 text-emerald-800">Summary emailed to ${state.lead.email}</div>
+                  </div>
+                </div>
+
+                ${state.snapshotDataUrl ? `
+                  <div class="rounded-lg overflow-hidden border border-emerald-200 bg-[#181818]">
+                    <img src="${state.snapshotDataUrl}" alt="Custom 3D deck design preview" class="w-full h-36 object-cover" />
+                  </div>
+                ` : ''}
+
+                <div class="p-3 rounded-lg bg-white border border-emerald-200 space-y-1 caption-5 text-slate-700">
+                  <div><strong class="text-slate-900">Structure:</strong> ${est.proj.name} (${state.width} x ${state.depth} ft)</div>
+                  <div><strong class="text-slate-900">Finishes:</strong> ${est.mat.name}, ${est.rail.name} railings</div>
+                  <div><strong class="text-slate-900">Contact:</strong> ${state.lead.name}, ${state.lead.phone} (${state.lead.zip})</div>
+                  ${state.backyardPhotoName ? `<div><strong class="text-slate-900">Backyard photo:</strong> ${state.backyardPhotoName}</div>` : ''}
+                </div>
+
+                <button type="button" onclick="resetCalculator()"
+                  class="motion-surface w-full py-2 px-3 rounded-lg bg-white border border-emerald-300 text-emerald-900 button-sm hover:bg-emerald-100 active:scale-[0.98] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600">
+                  Start new design
+                </button>
+              </div>
+            ` : `
+              <!-- Contact Form with Inline Client Side Validation -->
+              <form novalidate onsubmit="submitQuote(event)" class="space-y-3">
+                ${state.formError ? `
+                  <div role="alert" class="p-3 rounded-xl bg-red-50 border border-red-200 caption-4 text-red-700 flex items-center gap-2">
+                    <i class="ph ph-warning-circle text-base shrink-0"></i>
+                    <span>${state.formError}</span>
+                  </div>
+                ` : ''}
+
+                <div class="grid grid-cols-2 gap-2">
+                  <input id="lead-name" type="text" value="${state.lead.name}" placeholder="Full name"
+                    class="w-full px-3 py-2 rounded-xl border border-slate-300 body-6 text-slate-900 placeholder:text-slate-400 focus:outline-none focus:border-brand-600 focus:ring-2 focus:ring-brand-500/20" />
+                  <input id="lead-email" type="email" value="${state.lead.email}" placeholder="Email address"
+                    class="w-full px-3 py-2 rounded-xl border border-slate-300 body-6 text-slate-900 placeholder:text-slate-400 focus:outline-none focus:border-brand-600 focus:ring-2 focus:ring-brand-500/20" />
+                </div>
+                <div class="grid grid-cols-2 gap-2">
+                  <input id="lead-phone" type="tel" value="${state.lead.phone}" placeholder="Phone number"
+                    class="w-full px-3 py-2 rounded-xl border border-slate-300 body-6 text-slate-900 placeholder:text-slate-400 focus:outline-none focus:border-brand-600 focus:ring-2 focus:ring-brand-500/20" />
+                  <input id="lead-zip" type="text" value="${state.lead.zip}" placeholder="ZIP code"
+                    class="w-full px-3 py-2 rounded-xl border border-slate-300 body-6 text-slate-900 placeholder:text-slate-400 focus:outline-none focus:border-brand-600 focus:ring-2 focus:ring-brand-500/20" />
+                </div>
+
+                <!-- Optional Backyard Photo Upload -->
+                <label class="motion-surface flex items-center justify-between px-3 py-2 rounded-xl border border-dashed border-slate-300 bg-slate-50 hover:bg-slate-100 cursor-pointer">
+                  <span id="photo-upload-label" class="caption-4 text-slate-600 truncate flex items-center gap-2">
+                    <i class="ph ph-camera text-base text-slate-500"></i>
+                    ${state.backyardPhotoName ? state.backyardPhotoName : 'Optional: upload backyard photo'}
+                  </span>
+                  <span class="caption-3 text-brand-600 shrink-0 ml-2">Browse</span>
+                  <input type="file" accept="image/*" class="hidden" onchange="handlePhotoUpload(this)" />
+                </label>
+
+                <div class="flex gap-2">
+                  <button type="submit"
+                    class="motion-surface flex-1 py-2 px-3 rounded-xl bg-brand-600 hover:bg-brand-700 text-white button-md active:scale-[0.98] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500 focus-visible:ring-offset-2">
+                    Request exact quote
+                  </button>
+                  <button type="button" onclick="resetCalculator()"
+                    class="motion-surface py-2 px-3 rounded-xl border border-slate-300 bg-white text-slate-700 hover:bg-slate-100 button-sm active:scale-[0.98] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500">
+                    Reset
+                  </button>
+                </div>
+              </form>
+            `}
+          </div>
+        `;
+      }
+    }
+
+    /* =========================================================================
+       7. INTERACTION HANDLERS
+       ========================================================================= */
+    function setLightingMode(mode) {
+      state.lightingMode = mode;
+      const isNight = mode === 'night';
+
+      const btnDay = document.getElementById('btn-day');
+      const btnNight = document.getElementById('btn-night');
+
+      if (isNight) {
+        btnNight.className = 'motion-surface px-3 py-1 rounded-full button-xsm flex items-center gap-1 bg-white text-[#181818] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500 active:scale-[0.98]';
+        btnDay.className = 'motion-surface px-3 py-1 rounded-full button-xsm flex items-center gap-1 text-slate-300 hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500 active:scale-[0.98]';
+      } else {
+        btnDay.className = 'motion-surface px-3 py-1 rounded-full button-xsm flex items-center gap-1 bg-white text-[#181818] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500 active:scale-[0.98]';
+        btnNight.className = 'motion-surface px-3 py-1 rounded-full button-xsm flex items-center gap-1 text-slate-300 hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500 active:scale-[0.98]';
+      }
+
+      if (skyDome) {
+        skyDome.material.map = createSkyDomeTexture(isNight);
+        skyDome.material.needsUpdate = true;
+      }
+      if (scene) {
+        scene.environment = isNight ? nightEnvMap : dayEnvMap;
+      }
+      buildSceneModel();
+    }
+
+    function setCameraPreset(preset) {
+      if (!CAMERA_PRESETS[preset]) return;
+      state.cameraPreset = preset;
+      targetSpherical = { ...CAMERA_PRESETS[preset] };
+
+      document.querySelectorAll('.cam-btn').forEach(btn => {
+        const active = btn.getAttribute('data-cam') === preset;
+        btn.className = active
+          ? 'cam-btn motion-surface px-3 py-1 rounded-full button-xsm bg-[#181818] text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500 active:scale-[0.98]'
+          : 'cam-btn motion-surface px-3 py-1 rounded-full button-xsm text-slate-600 hover:text-slate-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500 active:scale-[0.98]';
+      });
+    }
+
+    function selectProjectType(id) {
+      state.projectType = id;
+      buildSceneModel();
+      renderStep();
+    }
+
+    function applyPreset(w, d) {
+      state.width = w;
+      state.depth = d;
+      buildSceneModel();
+      renderStep();
+    }
+
+    function updateDimension(key, val) {
+      state[key] = parseInt(val, 10);
+      const label = document.getElementById(`val-${key}`);
+      if (label) label.textContent = `${state[key]} ft`;
+      const pill = document.getElementById('step-area-pill');
+      if (pill) pill.textContent = `${getArea()} sq ft`;
+      buildSceneModel();
+    }
+
+    function selectMaterial(id) {
+      state.material = id;
+      buildSceneModel();
+      renderStep();
+    }
+
+    function selectRailing(id) {
+      state.railing = id;
+      buildSceneModel();
+      renderStep();
+    }
+
+    function toggleAddon(id) {
+      state.addons[id] = !state.addons[id];
+      if (id === 'ledLighting' && state.addons.ledLighting) {
+        setLightingMode('night');
+      } else {
+        buildSceneModel();
+      }
+      renderStep();
+    }
+
+    function handlePhotoUpload(input) {
+      if (input.files && input.files[0]) {
+        state.backyardPhotoName = input.files[0].name;
+        const label = document.getElementById('photo-upload-label');
+        if (label) {
+          label.innerHTML = `<i class="ph ph-check-circle text-base text-emerald-600"></i> ${state.backyardPhotoName}`;
+        }
+      }
+    }
+
+    function nextStep() {
+      if (state.step < 4) {
+        state.step++;
+        state.formError = '';
+        renderStep();
+        document.getElementById('step-content').scrollTop = 0;
+      }
+    }
+
+    function prevStep() {
+      if (state.step > 1) {
+        state.step--;
+        state.formError = '';
+        renderStep();
+        document.getElementById('step-content').scrollTop = 0;
+      }
+    }
+
+    function submitQuote(e) {
+      e.preventDefault();
+      const name = document.getElementById('lead-name').value.trim();
+      const email = document.getElementById('lead-email').value.trim();
+      const phone = document.getElementById('lead-phone').value.trim();
+      const zip = document.getElementById('lead-zip').value.trim();
+
+      state.lead = { name, email, phone, zip };
+
+      // Inline client side validation (no window.alert, no exclamation marks)
+      const emailPattern = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+      if (!name) {
+        state.formError = 'Please enter your full name.';
+        renderStep();
+        return;
+      }
+      if (!emailPattern.test(email)) {
+        state.formError = 'Please enter a valid email address.';
+        renderStep();
+        return;
+      }
+      if (phone.length < 7) {
+        state.formError = 'Please enter a valid phone number.';
+        renderStep();
+        return;
+      }
+      if (zip.length < 4) {
+        state.formError = 'Please enter your ZIP code.';
+        renderStep();
+        return;
+      }
+
+      state.formError = '';
+
+      // Capture live 3D snapshot from canvas
+      if (renderer && renderer.domElement) {
+        renderer.render(scene, camera);
+        try {
+          state.snapshotDataUrl = renderer.domElement.toDataURL('image/png');
+        } catch (err) {
+          state.snapshotDataUrl = '';
+        }
+      }
+
+      state.quoteSubmitted = true;
+
+      if (CONFIG.webhookUrl) {
+        fetch(CONFIG.webhookUrl, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            company: CONFIG.companyName,
+            lead: state.lead,
+            specs: {
+              projectType: state.projectType,
+              width: state.width,
+              depth: state.depth,
+              areaSqFt: getArea(),
+              material: state.material,
+              railing: state.railing,
+              addons: state.addons
+            },
+            estimate: calculateEstimate(),
+            snapshot: state.snapshotDataUrl
+          })
+        }).catch(() => {});
+      }
+
+      renderStep();
+      document.getElementById('step-content').scrollTop = 0;
+    }
+
+    function resetCalculator() {
+      state.step = 1;
+      state.projectType = 'cedar_pergola';
+      state.width = 16;
+      state.depth = 14;
+      state.material = 'cedar';
+      state.railing = 'aluminum';
+      state.addons = { ledLighting: false, furniture: true, privacyScreen: false, kitchenIsland: false };
+      state.quoteSubmitted = false;
+      state.snapshotDataUrl = '';
+      state.backyardPhotoName = '';
+      state.formError = '';
+      state.lead = { name: '', email: '', phone: '', zip: '' };
+      setLightingMode('day');
+      setCameraPreset('corner');
+      renderStep();
+    }
+
+    window.onload = function () {
+      document.documentElement.style.setProperty('--accent-color', CONFIG.accentColor);
+      document.getElementById('brand-name-display').textContent = CONFIG.companyName;
+      initThreeJS();
+      renderStep();
+    };
+  </script>
+</body>
+</html>
